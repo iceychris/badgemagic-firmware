@@ -23,7 +23,7 @@ static uint8_t *const data_ep_in = data_ep_buf + 64;
 static void (*on_write)(uint8_t *buf, uint16_t len);
 
 /* CDC Communication interface */
-static USB_ITF_DESCR acm_if_desc = {
+static const USB_ITF_DESCR acm_if_desc = {
 	.bLength = sizeof(USB_ITF_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_INTERF,
 	.bInterfaceNumber = ACM_IF_NUM,
@@ -38,7 +38,7 @@ static USB_ITF_DESCR acm_if_desc = {
 };
 
 /* Header Functional descriptor */
-static uint8_t header_func_desc[] = {
+static const uint8_t header_func_desc[] = {
 	5,                          /* bLength */
 	USB_DESCTYPE_CS_INTERFACE,  /* bDescriptortype */
 	0x00,       /* bDescriptorsubtype, HEADER */
@@ -46,7 +46,7 @@ static uint8_t header_func_desc[] = {
 };
 
 /* ACM Functional descriptor */
-static uint8_t acm_func_desc[] = {
+static const uint8_t acm_func_desc[] = {
 	4,                          /* bLength */
 	USB_DESCTYPE_CS_INTERFACE,  /* bDescriptortype */
 	0x02,    /* bDescriptorsubtype, ABSTRACT CONTROL MANAGEMENT */
@@ -54,7 +54,7 @@ static uint8_t acm_func_desc[] = {
 };
 
 /* Call Management Functional descriptor */
-static uint8_t callmgr_func_desc[] = {
+static const uint8_t callmgr_func_desc[] = {
 	4,                          /* bLength */
 	USB_DESCTYPE_CS_INTERFACE,  /* bDescriptortype */
 	0x01,    /* bDescriptorsubtype, CALL MANAGEMENT */
@@ -62,7 +62,7 @@ static uint8_t callmgr_func_desc[] = {
 };
 
 /* Notification Endpoint descriptor */
-static USB_ENDP_DESCR noti_ep_desc = {
+static const USB_ENDP_DESCR noti_ep_desc = {
 	.bLength = sizeof(USB_ENDP_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_ENDP,
 	.bEndpointAddress = 0x80 | NOTI_EP_NUM, /* IN endpoint */
@@ -72,7 +72,7 @@ static USB_ENDP_DESCR noti_ep_desc = {
 };
 
 /* Data TX Endpoint descriptor */
-static USB_ENDP_DESCR tx_ep_desc = {
+static const USB_ENDP_DESCR tx_ep_desc = {
 	.bLength = sizeof(USB_ENDP_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_ENDP,
 	.bEndpointAddress = 0x80 | DATA_EP_NUM, /* IN endpoint */
@@ -82,7 +82,7 @@ static USB_ENDP_DESCR tx_ep_desc = {
 };
 
 /* Data RX Endpoint descriptor */
-static USB_ENDP_DESCR rx_ep_desc = {
+static const USB_ENDP_DESCR rx_ep_desc = {
 	.bLength = sizeof(USB_ENDP_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_ENDP,
 	.bEndpointAddress = DATA_EP_NUM, /* OUT endpoint */

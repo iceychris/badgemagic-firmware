@@ -9,5 +9,6 @@ static inline void reset_jump()
 void poweroff();
 // Hands the display over to whoever calls it
 void leave_charging_screen();
+int charging_screen_shown();
 
 #endif /* __RESET_H__ */

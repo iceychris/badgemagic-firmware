@@ -27,6 +27,7 @@ cp .env.template .env
 
 - Simplify the bluetooth protocol and allow sending streaming full framebuffers over BLE while the device is on
 
+- Run animations on the badge itself as WebAssembly programs, see [WebAssembly animations](#webassembly-animations)
 - Require Bluetooth pairing before frames are accepted, see [Pairing](#pairing)
 - Install firmware over Bluetooth, see [Updating over Bluetooth](#updating-over-bluetooth)
 
@@ -302,6 +303,55 @@ Class 0x0
 Appearance 0x0
 Device UUID 0000fee0-0000-1000-8000-00805f9b34fb
 or 0000fee1-0000-1000-8000-00805f9b34fb
+```
+
+## WebAssembly animations
+
+The badge runs an animation as a small WebAssembly module, up to 20 times a second, without a Bluetooth connection. A program whose frame takes longer than 25 ms runs slower: the badge pauses after each frame for as long as the frame took, so Bluetooth keeps working. The interpreter is [wasm3](https://github.com/wasm3/wasm3), a git submodule in `lib/wasm3`: run `git submodule update --init` after cloning. For now the programs are compiled into the firmware image (`src/wasm/programs/`); KEY2 switches to the next one. While frames are streamed over Bluetooth the stream has the display, and the program continues two seconds after the last streamed frame.
+
+With wasm3 the default `DEBUG=1` image is larger than the 224 KiB that [updating over Bluetooth](#updating-over-bluetooth) accepts. Build with `make DEBUG=0` to install it that way.
+
+### What a program looks like
+
+A module exports `frame` and may import three functions from the module `badge`:
+
+| | Signature | Meaning |
+|---|---|---|
+| export | `frame(t: i32)` | Draw one frame. `t` is the time in milliseconds since the program started. The frame starts with all LEDs off. |
+| import | `badge.set(x: i32, y: i32, on: i32)` | Switch the LED in column `x` (0 to 43, left to right) and row `y` (0 to 10, top to bottom) on or off. Positions outside the display are ignored. |
+| import | `badge.get(x: i32, y: i32) -> i32` | 1 if that LED was on in the previous frame, else 0. Outside the display: 0. |
+| import | `badge.rand() -> i32` | 32 random bits. |
+
+State lives in globals, in the previous frame (`badge.get`), or in a small linear memory. `ripple.wat`, `life.wat` and `rain.wat` show one of each.
+
+What the firmware accepts:
+
+- Integer-only core WebAssembly 1.0. No floating point and none of the later proposals, except a memory with a custom page size.
+- At most 1 KB of linear memory. A normal 64 KB page is twice the RAM of the chip, so a memory has to be declared with a page size of 1 byte: `(memory 44 44 (pagesize 1))`.
+- The module, compiled by the interpreter, has to fit into its 3 KB of RAM (`ARENA_BYTES`). That is enough for 0.3 KB (mostly calls) to 0.6 KB (mostly arithmetic) of WebAssembly.
+- Blocks nest at most 11 deep, and a function has at most 64 stack slots for its parameters, locals and operands.
+
+### When a program misbehaves
+
+Programs are treated as untrusted. A module is validated when it is loaded, every frame has a fuel budget, and calls can only nest until a fixed amount of stack is used. The display scan runs from a timer interrupt and never depends on the program. A program that fails is unloaded and the display shows a status and the duration of the slowest frame in milliseconds, for example `3 97.5`:
+
+| Status | Meaning |
+|---|---|
+| 1 | Rejected: malformed, invalid, too big, or not using the interface above |
+| 2 | Trapped: division by zero, `unreachable`, access outside its memory, calls nested too deep |
+| 3 | Out of fuel: a frame did not finish within its budget |
+
+### Working on it
+
+`src/wasm/programs/generate.sh` assembles the `.wat` files into `src/wasm/programs.c`; it needs `wat2wasm` from [wabt](https://github.com/WebAssembly/wabt).
+
+`make WASM_DEMO=1` builds a firmware that walks through all built-in programs, the misbehaving ones included. After each one it shows the status line above, then `F` and the bytes of RAM that were never used so far.
+
+The tests in `test/wasm` run the same code on the host and, to measure instructions, memory and stack, as RV32 code under QEMU:
+
+```
+make -C test/wasm
+make -C test/wasm rv32 PREFIX=<path to riscv gcc>/riscv-none-elf- QEMU=<path to>/qemu-system-riscv32
 ```
 
 ## Variant Specific Instructions

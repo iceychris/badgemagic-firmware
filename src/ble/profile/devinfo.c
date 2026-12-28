@@ -28,7 +28,7 @@ static const uint8_t    hardwareRev_val[] = "20240908";
 const uint16_t          softwareRev_UUID = SOFTWARE_REV_UUID;
 static const uint8_t    softwareRev_val[] = "N/A";
 
-uint16_t                mfr_name_UUID = MANUFACTURER_NAME_UUID;
+const uint16_t          mfr_name_UUID = MANUFACTURER_NAME_UUID;
 static const uint8_t    mfr_name_val[] = "FOSSASIA";
 
 static const ble_char_t dev_info[7] = {
@@ -81,7 +81,7 @@ static bStatus_t read_handler(uint16_t connHandle, gattAttribute_t *pAttr,
 	return SUCCESS;
 }
 
-gattServiceCBs_t devInfoCBs = {
+static const gattServiceCBs_t devInfoCBs = {
 	read_handler,
 	NULL,
 	NULL
@@ -121,8 +121,9 @@ int devInfo_registerService()
 					GATT_PERMIT_READ, dev_info[6].val.bytes),
 	};
 
+	// LIBCH58xBLE only reads the callback struct; its header omits const
 	return GATTServApp_RegisterService(attr_table,
 				GATT_NUM_ATTRS(attr_table),
 				GATT_MAX_ENCRYPT_KEY_SIZE,
-				&devInfoCBs);
+				(gattServiceCBs_t *)&devInfoCBs);
 }

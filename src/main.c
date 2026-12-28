@@ -10,6 +10,8 @@
 #include "font.h"
 
 #include "power.h"
+#include "heap.h"
+#include "player.h"
 #include "data.h"
 
 #include "ble/setup.h"
@@ -75,6 +77,11 @@ void leave_charging_screen()
 	memset((void *)fb, 0, sizeof(fb));
 }
 
+int charging_screen_shown()
+{
+	return mode == BOOT;
+}
+
 __HIGH_CODE
 static void change_mode()
 {
@@ -102,7 +109,7 @@ static void bm_transition()
 		return;
 	}
 }
-void play_splash(xbm_t *xbm, int col, int row)
+void play_splash(const xbm_t *xbm, int col, int row)
 {
 	while (ani_xbm_scrollup_pad(xbm, 11, 11, 11, fb, 0, 0) != 0) {
 		DelayMs(30);
@@ -397,26 +404,23 @@ static void disp_bat_stt(int bat_percent, int col, int row)
 	}
 }
 
-#define ZERO_PERCENT_THRES      (3.3)
-#define _100_PERCENT_THRES      (4.2)
-#define ADC_MAX_VAL             (4096.0) // 12 bit
-#define ADC_MAX_VOLT            (2.1)   // Volt
-#define R1                      (182.0) // kOhm
-#define R2                      (100.0) // kOhm
+// Integer millivolts: floating point would pull 5 KB of soft-float into flash
+#define ZERO_PERCENT_THRES      (3300) // mV
+#define _100_PERCENT_THRES      (4200) // mV
+#define ADC_MAX_VAL             (4096) // 12 bit
+#define ADC_MAX_VOLT            (2100) // mV
+#define R1                      (182) // kOhm
+#define R2                      (100) // kOhm
 #define PERCENT_RANGE           (_100_PERCENT_THRES - ZERO_PERCENT_THRES)
-#define VOLT_DIV(v)             ((v) / (R1 + R2) * R2) // Voltage divider
-#define VOLT_DIV_INV(v)         ((v) / R2 * (R1 + R2)) // .. Inverse
-#define ADC2VOLT(raw)           ((raw) / ADC_MAX_VAL * ADC_MAX_VOLT)
-#define VOLT2ADC(volt)          ((volt) / ADC_MAX_VOLT * ADC_MAX_VAL)
+#define ADC2VOLT(raw)           ((raw) * ADC_MAX_VOLT / ADC_MAX_VAL)
+#define VOLT_DIV_INV(v)         ((v) * (R1 + R2) / R2) // Undoes the voltage divider
 
 static int bat_raw2percent(int r)
 {
-	float vadc = ADC2VOLT(r);
-	float vbat = VOLT_DIV_INV(vadc);
-	float strip = vbat - ZERO_PERCENT_THRES;
+	int strip = VOLT_DIV_INV(ADC2VOLT(r)) - ZERO_PERCENT_THRES;
 	if (strip < PERCENT_RANGE) {
 		// Negative values meaning the battery is not connected or died
-		return (int)(strip / PERCENT_RANGE * 100.0);
+		return strip * 100 / PERCENT_RANGE;
 	}
 	return 100;
 }
@@ -453,6 +457,7 @@ static void charging_step()
 
 int main()
 {
+	ram_paint();
 	SetSysClock(CLK_SOURCE_PLL_60MHz);
 
 	debug_init();
@@ -471,7 +476,7 @@ int main()
 
 	btn_init();
 	btn_onOnePress(KEY1, change_mode);
-	btn_onOnePress(KEY2, bm_transition);
+	btn_onOnePress(KEY2, player_next_program);
 	btn_onLongPress(KEY1, change_brightness);
 	btn_onLongPress(KEY2, ble_pairing_button);
 
@@ -492,6 +497,7 @@ int main()
 
 	ble_enable_advertise();
 	spawn_tasks();
+	player_init();
 
 	while (1) {
 		handle_mode_transition();

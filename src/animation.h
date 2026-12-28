@@ -5,11 +5,11 @@
 
 #include "xbm.h"
 
-int ani_xbm_next_frame(xbm_t *xbm, uint16_t *fb, int col, int row);
-int ani_xbm_scroll_up(xbm_t *xbm, int vh, uint16_t *fb, int col, int row);
-int ani_xbm_scrollup_pad( xbm_t *xbm, int vh, int pt, int pb,
+int ani_xbm_next_frame(const xbm_t *xbm, uint16_t *fb, int col, int row);
+int ani_xbm_scroll_up(const xbm_t *xbm, int vh, uint16_t *fb, int col, int row);
+int ani_xbm_scrollup_pad(const xbm_t *xbm, int vh, int pt, int pb,
 				uint16_t *fb, int col, int row);
-int ani_xbm_scrollup_inf(xbm_t *xbm, uint16_t *fb, 
+int ani_xbm_scrollup_inf(const xbm_t *xbm, uint16_t *fb, 
 				int vh, int col, int row);
 
 void fb_fill(uint16_t *fb, uint16_t v);
