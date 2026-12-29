@@ -11,8 +11,9 @@
 void xbm2fb(xbm_t *xbm, uint16_t *fb, int col, int row)
 {
 	int W = ALIGNBIT(xbm->w);
-	uint16_t *tmpfb = malloc(W * sizeof(uint16_t));
-	memset(tmpfb, 0, W * sizeof(uint16_t));
+	uint16_t *tmpfb = calloc(W, sizeof(*tmpfb));
+	if (tmpfb == NULL)
+		return;
 
 	if ((xbm->h + row) >= 0 && col >= 0) {
 

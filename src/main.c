@@ -17,8 +17,12 @@
 
 #include "usb/usb.h"
 
+#define BRIGHTNESS_LEVELS   (4)
+
+// Column pairs per second. Each one takes BRIGHTNESS_LEVELS timer periods and
+// is lit for brightness + 1 of them.
 #define SCAN_F          (2000)
-#define SCAN_T          (FREQ_SYS / SCAN_F)
+#define SCAN_T          (FREQ_SYS / SCAN_F / BRIGHTNESS_LEVELS)
 
 #define NEXT_STATE(v, min, max) \
 				(v)++; \
@@ -31,8 +35,6 @@ enum MODES {
 	POWER_OFF,
 	MODES_COUNT,
 };
-
-#define BRIGHTNESS_LEVELS   (4)
 
 #define ANI_BASE_SPEED_T      (200000) // uS
 #define ANI_MARQUE_SPEED_T    (100000) // uS
@@ -54,13 +56,12 @@ static tmosTaskID common_taskid = INVALID_TASK_ID ;
 
 volatile uint16_t fb[LED_COLS] = {0};
 
-volatile int mode, is_play_sequentially = 1, brightness = 0;
+volatile int mode, is_play_sequentially = 1, brightness = 1;
 
 __HIGH_CODE
 static void change_brightness()
 {
 	NEXT_STATE(brightness, 0, BRIGHTNESS_LEVELS);
-	led_setDriveStrength(brightness / 2);
 }
 
 __HIGH_CODE
@@ -250,14 +251,31 @@ static void usb_receive(uint8_t *buf, uint16_t len)
 		data = malloc(init_len);
 	}
 
+	if (data == NULL)
+		return;
+
+	// The last packet may reach past the end of the data
+	if (data_len && rx_len + len > data_len + MAX_PACKET_SIZE)
+		len = data_len + MAX_PACKET_SIZE - rx_len;
 	memcpy(data + rx_len, buf, len);
 	rx_len += len;
 
-	if (!data_len) {
+	// The sizes are only there once the whole header has arrived
+	if (!data_len && rx_len >= LEGACY_HEADER_SIZE) {
 		data_legacy_t *d = (data_legacy_t *)data;
-		uint16_t n = bigendian16_sum(d->sizes, 8);
-		data_len = LEGACY_HEADER_SIZE + LED_ROWS * n;
-		data = realloc(data, data_len);
+		uint32_t total = LEGACY_HEADER_SIZE
+				+ LED_ROWS * bigendian16_sum(d->sizes, 8);
+		uint8_t *grown = total <= UINT16_MAX - MAX_PACKET_SIZE
+				? realloc(data, total + MAX_PACKET_SIZE) : NULL;
+		if (grown == NULL) {
+			// Too long for the RAM: drop it and wait for the next header
+			free(data);
+			data = NULL;
+			rx_len = 0;
+			return;
+		}
+		data = grown;
+		data_len = total;
 	}
 
 	if ((rx_len > LEGACY_HEADER_SIZE) && rx_len >= data_len) {
@@ -418,7 +436,7 @@ int main()
 	usb_start();
 
 	led_init();
-	TMR0_TimerInit(SCAN_T / 2);
+	TMR0_TimerInit(SCAN_T);
 	TMR0_ITCfg(ENABLE, TMR0_3_IT_CYC_END);
 	PFIC_EnableIRQ(TMR0_IRQn);
 
@@ -461,20 +479,18 @@ __INTERRUPT
 __HIGH_CODE
 void TMR0_IRQHandler(void)
 {
-	static int i;
+	static int period;
 
 	if (TMR0_GetITFlag(TMR0_3_IT_CYC_END)) {
-		i += 1;
-		if (i >= LED_COLS) {
-			i = 0;
-		}
-		
-		if (i % 2) {
-			if ((brightness + 1) % 2) 
+		int dcol = period / BRIGHTNESS_LEVELS;
+		int phase = period % BRIGHTNESS_LEVELS;
+
+		if (phase == 0)
+			led_write2dcol(dcol, fb[dcol * 2], fb[dcol * 2 + 1]);
+		else if (phase == brightness + 1)
 			leds_releaseall();
-		} else {
-			led_write2dcol(i/2, fb[i], fb[i + 1]);
-		}
+
+		period = (period + 1) % (LED_COLS / 2 * BRIGHTNESS_LEVELS);
 
 		TMR0_ClearITFlag(TMR0_3_IT_CYC_END);
 	}

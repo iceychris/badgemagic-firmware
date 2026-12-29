@@ -30,7 +30,10 @@ void cfg_desc_append(void *desc)
 		cfg_len = ((USB_CFG_DESCR *)cfg_desc)->wTotalLength;
 	uint8_t newlen = cfg_len + len;
 
-	cfg_desc = realloc(cfg_desc, newlen); // TODO: add a safe check here
+	uint8_t *grown = realloc(cfg_desc, newlen);
+	if (grown == NULL)
+		return;
+	cfg_desc = grown;
 
 	memcpy(cfg_desc + cfg_len, desc, len);
 
