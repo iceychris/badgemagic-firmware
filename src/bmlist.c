@@ -63,22 +63,37 @@ static void list_del(bm_t *prev, bm_t *next)
 
 bm_t *bmlist_drop(bm_t *bm)
 {
+	bm_t *next = (bm->next == bm) ? NULL : bm->next;
+	bm_t *prev = (bm->prev == bm) ? NULL : bm->prev;
+
 	list_del(bm->prev, bm->next);
 	if (bm == head)
-		head = bm->next;
+		head = next;
 	if (bm == tail)
-		tail = bm->prev;
-	return bm->next;
+		tail = prev;
+	if (bm == current)
+		current = next;
+
+	free(bm->buf);
+	free(bm);
+	return next;
 }
 
 bm_t *bm_new(uint16_t width)
 {
-	bm_t *bm = malloc(sizeof(bm_t));
-	memset(bm, 0, sizeof(bm_t));
+	if (width == 0)
+		return NULL;
+
+	bm_t *bm = calloc(1, sizeof(*bm));
+	if (bm == NULL)
+		return NULL;
 
 	bm->width = width;
-	bm->buf = malloc(width * sizeof(uint16_t));
-	memset(bm->buf, 0, width * sizeof(uint16_t));
+	bm->buf = calloc(width, sizeof(*bm->buf));
+	if (bm->buf == NULL) {
+		free(bm);
+		return NULL;
+	}
 
 	bm->next = bm;
 	bm->prev = bm;

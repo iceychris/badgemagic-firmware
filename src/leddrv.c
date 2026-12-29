@@ -2,138 +2,113 @@
 
 #define LED_PINCOUNT (23)
 
-volatile int drive_strength;
+// From this many lit LEDs on, a column pair gets the 20 mA pin drivers, so
+// that its brightness does not drop with the number of lit LEDs.
+#define STRONG_DRIVE_LEDS (6)
 
-typedef enum {
-	FLOATING,
-	LOW,
-	HIGH,
-} tristate_t;
-
+// Pin masks on port A and port B
 typedef struct {
-	uint32_t *port_buf;
-	uint32_t *cfg_buf;
-	uint32_t pin;
-} pinctrl_t;
+	uint32_t a;
+	uint32_t b;
+} pins_t;
 
-__HIGH_CODE
-static void gpio_buf_set(pinctrl_t pinctl, tristate_t state)
-{
-	if (state == FLOATING) {
-		*(pinctl.cfg_buf) &= ~pinctl.pin;
-	} else {
-		if (state == HIGH) 
-			*(pinctl.port_buf) |= pinctl.pin;
-		else 
-			*(pinctl.port_buf) &= ~pinctl.pin;
+#define PIN_A(n) { GPIO_Pin_##n, 0 }
+#define PIN_B(n) { 0, GPIO_Pin_##n }
 
-		*(pinctl.cfg_buf) |= pinctl.pin;
-	}
-}
+static const pins_t led_pins[LED_PINCOUNT] = {
+	PIN_A(15), // A
+	PIN_B(18), // B
+	PIN_B(0),  // C
+	PIN_B(7),  // D
+	PIN_A(12), // E
+	PIN_A(10), // F
+	PIN_A(11), // G
+	PIN_B(9),  // H
+	PIN_B(8),  // I
+	PIN_B(15), // J
+	PIN_B(14), // K
+	PIN_B(13), // L
+	PIN_B(12), // M
+	PIN_B(5),  // N
+	PIN_A(4),  // O
+	PIN_B(3),  // P
+	PIN_B(4),  // Q
+	PIN_B(2),  // R
+	PIN_B(1),  // S
+#ifdef USBC_VERSION
+	PIN_B(6),  // T
+#else
+	PIN_B(23), // T
+#endif
+	PIN_B(21), // U
+	PIN_B(20), // V
+	PIN_B(19), // W
+};
 
-void led_setDriveStrength(int is_20mA)
-{
-	drive_strength = is_20mA;
-}
-
-static uint32_t PA_buf;
-static uint32_t PB_buf;
-static uint32_t PAcfg_buf;
-static uint32_t PBcfg_buf;
-static uint32_t PA_mask;
-static uint32_t PB_mask;
+static pins_t all_pins;
 
 #define GPIO_REG(base, reg) (*(volatile uint32_t *)((base) + (reg)))
 
 // All LED pins float while the levels change, so no LED of the wrong column
-// lights up between the two port writes.
+// lights up between the port writes.
 __HIGH_CODE
-static void gpio_apply_all()
+static void drive(pins_t high, pins_t low, int strong)
 {
-	GPIO_REG(BA_PA, GPIO_DIR) &= ~PA_mask;
-	GPIO_REG(BA_PB, GPIO_DIR) &= ~PB_mask;
+	pins_t driven = { high.a | low.a, high.b | low.b };
 
-	GPIO_REG(BA_PA, GPIO_OUT) = (GPIO_REG(BA_PA, GPIO_OUT) & ~PA_mask) | (PA_buf & PA_mask);
-	GPIO_REG(BA_PB, GPIO_OUT) = (GPIO_REG(BA_PB, GPIO_OUT) & ~PB_mask) | (PB_buf & PB_mask);
-	if (drive_strength) {
-		GPIO_REG(BA_PA, GPIO_PD_DRV) = (GPIO_REG(BA_PA, GPIO_PD_DRV) & ~PA_mask) | (PAcfg_buf & PA_mask);
-		GPIO_REG(BA_PB, GPIO_PD_DRV) = (GPIO_REG(BA_PB, GPIO_PD_DRV) & ~PB_mask) | (PBcfg_buf & PB_mask);
-	}
+	GPIO_REG(BA_PA, GPIO_DIR) &= ~all_pins.a;
+	GPIO_REG(BA_PB, GPIO_DIR) &= ~all_pins.b;
 
-	GPIO_REG(BA_PA, GPIO_DIR) |= PAcfg_buf & PA_mask;
-	GPIO_REG(BA_PB, GPIO_DIR) |= PBcfg_buf & PB_mask;
+	GPIO_REG(BA_PA, GPIO_OUT) = (GPIO_REG(BA_PA, GPIO_OUT) & ~all_pins.a) | high.a;
+	GPIO_REG(BA_PB, GPIO_OUT) = (GPIO_REG(BA_PB, GPIO_OUT) & ~all_pins.b) | high.b;
+
+	// Cleared for every floating pin: there the bit switches on a pull-down,
+	// which lights LEDs faintly
+	GPIO_REG(BA_PA, GPIO_PD_DRV) = (GPIO_REG(BA_PA, GPIO_PD_DRV) & ~all_pins.a)
+				| (strong ? driven.a : 0);
+	GPIO_REG(BA_PB, GPIO_PD_DRV) = (GPIO_REG(BA_PB, GPIO_PD_DRV) & ~all_pins.b)
+				| (strong ? driven.b : 0);
+
+	GPIO_REG(BA_PA, GPIO_DIR) |= driven.a;
+	GPIO_REG(BA_PB, GPIO_DIR) |= driven.b;
 }
-
-#define GPIO_APPLY_ALL() gpio_apply_all()
-
-#define PINCTRL(x, pin) {	\
-	&P##x##_buf, 		\
-	&P##x##cfg_buf, 	\
-	GPIO_Pin_##pin 			\
-}
-
-static const pinctrl_t led_pins[LED_PINCOUNT] = {
-	PINCTRL(A, 15), // A 
-	PINCTRL(B, 18), // B
-	PINCTRL(B, 0),  // C
-	PINCTRL(B, 7),  // D
-	PINCTRL(A, 12), // E
-	PINCTRL(A, 10), // F
-	PINCTRL(A, 11), // G
-	PINCTRL(B, 9),  // H
-	PINCTRL(B, 8),  // I
-	PINCTRL(B, 15), // J
-	PINCTRL(B, 14), // K
-	PINCTRL(B, 13), // L
-	PINCTRL(B, 12), // M
-	PINCTRL(B, 5),  // N
-	PINCTRL(A, 4),  // O
-	PINCTRL(B, 3),  // P
-	PINCTRL(B, 4),  // Q
-	PINCTRL(B, 2),  // R
-	PINCTRL(B, 1),  // S
-#ifdef USBC_VERSION
-	PINCTRL(B, 6), // T
-#else
-	PINCTRL(B, 23), // T
-#endif
-	PINCTRL(B, 21), // U
-	PINCTRL(B, 20), // V
-	PINCTRL(B, 19), // W
-};
 
 void led_init()
 {
 	for (int i=0; i<LED_PINCOUNT; i++) {
-		if (led_pins[i].port_buf == &PA_buf)
-			PA_mask |= led_pins[i].pin;
-		else
-			PB_mask |= led_pins[i].pin;
+		all_pins.a |= led_pins[i].a;
+		all_pins.b |= led_pins[i].b;
 	}
 }
 
 __HIGH_CODE
-void leds_releaseall() {
-	for (int i=0; i<LED_PINCOUNT; i++)
-		gpio_buf_set(led_pins[i], FLOATING);
-	GPIO_APPLY_ALL();
+void leds_releaseall()
+{
+	drive((pins_t){ 0, 0 }, (pins_t){ 0, 0 }, 0);
 }
 
+// The pin of the column pair is high; every other pin with its bit set in
+// val is low, which lights the LED between the two.
 __HIGH_CODE
 static void led_write2dcol_raw(int dcol, uint32_t val)
 {
-	// TODO: assert params
-	gpio_buf_set(led_pins[dcol], HIGH);
+	pins_t low = { 0, 0 };
+	int lit = 0;
+
 	for (int i=0; i<LED_PINCOUNT; i++) {
 		if (i == dcol) continue;
-		gpio_buf_set(led_pins[i], (val & 0x01) ? LOW : FLOATING); // danger: floating=0 (led off) or low=1 (led on)
+		if (val & 0x01) {
+			low.a |= led_pins[i].a;
+			low.b |= led_pins[i].b;
+			lit++;
+		}
 		val >>= 1;
 	}
-	GPIO_APPLY_ALL();
+	drive(led_pins[dcol], low, lit >= STRONG_DRIVE_LEDS);
 }
 
 __HIGH_CODE
-static uint32_t combine_cols(uint16_t col1_val, uint16_t col2_val) 
+static uint32_t combine_cols(uint16_t col1_val, uint16_t col2_val)
 {
 	uint32_t dval = 0;
 	dval |= ((col1_val & 0x01) << (LED_ROWS*2));
@@ -160,17 +135,4 @@ void led_write2dcol(int dcol, uint16_t col1_val, uint16_t col2_val)
 		col2_val = (col2_val & 0xFFFE) | b1;
 	}
 	led_write2dcol_raw(dcol, combine_cols(col1_val, col2_val));
-}
-
-void led_write2row_raw(int row, int which_half, uint32_t val)
-{
-	row = row*2 + (which_half != 0);
-
-	gpio_buf_set(led_pins[row], LOW);
-	for (int i=0; i<LED_PINCOUNT; i++) {
-		if (i == row) continue;
-		gpio_buf_set(led_pins[i], (val & 0x01) ? HIGH : FLOATING);
-		val >>= 1;
-	}
-	GPIO_APPLY_ALL();
 }
