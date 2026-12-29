@@ -25,8 +25,13 @@ static const pins_t led_pins[LED_PINCOUNT] = {
 	PIN_A(11), // G
 	PIN_B(9),  // H
 	PIN_B(8),  // I
+#ifdef HARDWARE_REV3
+	PIN_B(17), // J
+	PIN_B(16), // K
+#else
 	PIN_B(15), // J
 	PIN_B(14), // K
+#endif
 	PIN_B(13), // L
 	PIN_B(12), // M
 	PIN_B(5),  // N
@@ -35,7 +40,7 @@ static const pins_t led_pins[LED_PINCOUNT] = {
 	PIN_B(4),  // Q
 	PIN_B(2),  // R
 	PIN_B(1),  // S
-#ifdef USBC_VERSION
+#if defined(HARDWARE_REV3) || defined(LED_T_PB6)
 	PIN_B(6),  // T
 #else
 	PIN_B(23), // T

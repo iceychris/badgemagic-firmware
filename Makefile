@@ -9,8 +9,11 @@ TARGET = badgemagic-ch582
 ######################################
 # Uncomment below line to enable debugging
 DEBUG = 1
-# Uncomment below to build for USB-C version
-USBC_VERSION = 1
+# Board variant, see "Board variants" in README.md
+# HARDWARE_REV1 = 1
+# HARDWARE_REV3 = 1
+LED_T_PB6 ?= 1
+# KEY1_ACTIVE_LOW = 1
 # optimization for size
 OPT = -Os
 
@@ -137,8 +140,17 @@ ifeq ($(DEBUG), 1)
 CFLAGS += -g -gdwarf-2 -DDEBUG=$(DEBUG)
 endif
 
-ifeq ($(USBC_VERSION), 1)
-CFLAGS += -DUSBC_VERSION=$(USBC_VERSION)
+ifeq ($(HARDWARE_REV1), 1)
+CFLAGS += -DHARDWARE_REV1=1
+endif
+ifeq ($(HARDWARE_REV3), 1)
+CFLAGS += -DHARDWARE_REV3=1
+endif
+ifeq ($(LED_T_PB6), 1)
+CFLAGS += -DLED_T_PB6=1
+endif
+ifeq ($(KEY1_ACTIVE_LOW), 1)
+CFLAGS += -DKEY1_ACTIVE_LOW=1
 endif
 
 # Only the MounRiver GCC knows the hardware-stacking interrupt attribute; elsewhere save registers in software
