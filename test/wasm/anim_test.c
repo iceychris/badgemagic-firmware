@@ -133,6 +133,7 @@ int main(void)
 	failed |= run("ripple", 40, 1) != ANIM_OK;
 	failed |= run("life", 40, 1) != ANIM_OK;
 	failed |= run("rain", 40, 1) != ANIM_OK;
+	failed |= run("rooftops", 40, 1) != ANIM_OK;
 	failed |= run("hostile_loop", 3, 0) != ANIM_OUT_OF_FUEL;
 	failed |= run("hostile_trap", 3, 0) != ANIM_TRAPPED;
 	failed |= run("hostile_recursion", 3, 0) != ANIM_TRAPPED;
