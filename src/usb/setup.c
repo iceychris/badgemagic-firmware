@@ -6,12 +6,11 @@
 
 uint8_t *cfg_desc;
 
-// FIXME: here wasting 1KiB of ram
-void (*if_handlers[256])(USB_SETUP_REQ *request);
-void (*ep_handlers[7])();
+void (*if_handlers[USB_INTERFACES])(USB_SETUP_REQ *request);
+void (*ep_handlers[USB_ENDPOINTS])();
 
 /* Configuration Descriptor template */
-USB_CFG_DESCR cfg_static = {
+const USB_CFG_DESCR cfg_static = {
 	.bLength = sizeof(USB_CFG_DESCR),
 	.bDescriptorType = 0x02,
 	.wTotalLength = sizeof(USB_CFG_DESCR), // will be updated on cfg_desc_add()
@@ -22,10 +21,10 @@ USB_CFG_DESCR cfg_static = {
 	.MaxPower = 50 // mA
 };
 
-void cfg_desc_append(void *desc)
+void cfg_desc_append(const void *desc)
 {
 	uint8_t cfg_len = 0;
-	uint8_t len = ((uint8_t *)desc)[0];
+	uint8_t len = ((const uint8_t *)desc)[0];
 	if (cfg_desc) // attempting to add a non-Configuration Descriptor
 		cfg_len = ((USB_CFG_DESCR *)cfg_desc)->wTotalLength;
 	uint8_t newlen = cfg_len + len;
@@ -38,12 +37,12 @@ void cfg_desc_append(void *desc)
 	memcpy(cfg_desc + cfg_len, desc, len);
 
 	((USB_CFG_DESCR *)cfg_desc)->wTotalLength = newlen;
-	((USB_CFG_DESCR *)cfg_desc)->bNumInterfaces += ((uint8_t *)desc)[1] == 0x04;
+	((USB_CFG_DESCR *)cfg_desc)->bNumInterfaces += ((const uint8_t *)desc)[1] == 0x04;
 }
 
 int ep_cb_register(int ep_num, void (*cb)())
 {
-	if (ep_num > 8)
+	if (ep_num >= USB_ENDPOINTS)
 		return -1;
 	if (ep_handlers[ep_num]) // already registerd
 		return -1;
@@ -54,7 +53,7 @@ int ep_cb_register(int ep_num, void (*cb)())
 
 int if_cb_register(uint8_t if_num, void (*cb)(USB_SETUP_REQ *request))
 {
-	if (if_handlers[if_num]) // already registered
+	if (if_num >= USB_INTERFACES || if_handlers[if_num]) // unknown or already registered
 		return -1;
 
 	if_handlers[if_num] = cb;

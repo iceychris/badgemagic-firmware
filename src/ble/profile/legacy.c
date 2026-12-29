@@ -4,12 +4,13 @@
 #include "../../power.h"
 #include "../../update.h"
 #include "../../leddrv.h"
+#include "../../player.h"
 
 static const uint16_t ServiceUUID = 0xFEE0;
 static const gattAttrType_t service = {2, (uint8_t *)&ServiceUUID};
 
 static const uint16_t RxCharUUID = 0xFEE1;
-static uint8 RxCharProps = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP;
+static const uint8 RxCharProps = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP;
 static uint8 RxCharVal[16];
 
 extern volatile uint16_t fb[LED_COLS];
@@ -32,6 +33,7 @@ static bStatus_t receive(uint8_t *val, uint16_t len)
     }
 
     if (val[0] & UPDATE_PACKET) {
+        player_yield_to_stream();
         return update_receive(val);
     }
 
@@ -46,6 +48,7 @@ static bStatus_t receive(uint8_t *val, uint16_t len)
     memcpy((uint8_t *)incoming + sequence_number * 16, val + 1, is_last ? 8 : 16);
     if (is_last) {
         memcpy((void *)fb, incoming, sizeof(incoming));
+        player_yield_to_stream();
     }
     return SUCCESS;
 }
@@ -69,7 +72,7 @@ static bStatus_t write_handler(uint16 connHandle, gattAttribute_t *pAttr,
 	return ATT_ERR_ATTR_NOT_FOUND;
 }
 
-gattServiceCBs_t service_handlers = {
+static const gattServiceCBs_t service_handlers = {
 	NULL,
 	write_handler,
 	NULL
@@ -79,9 +82,10 @@ int legacy_registerService()
 {
 	uint8 status = SUCCESS;
 
+	// LIBCH58xBLE only reads the callback struct; its header omits const
 	status = GATTServApp_RegisterService(attr_table,
 				GATT_NUM_ATTRS(attr_table),
 				GATT_MAX_ENCRYPT_KEY_SIZE,
-				&service_handlers);
+				(gattServiceCBs_t *)&service_handlers);
 	return (status);
 }

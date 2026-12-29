@@ -15,7 +15,7 @@ static uint8_t *const ep_in = ep_buf + 64;
 
 static void (*on_write)(uint8_t *buf, uint16_t len);
 
-static USB_ITF_DESCR if_desc = {
+static const USB_ITF_DESCR if_desc = {
 	.bLength = sizeof(USB_ITF_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_INTERF,
 	.bInterfaceNumber = IF_NUM,
@@ -27,7 +27,7 @@ static USB_ITF_DESCR if_desc = {
 	.iInterface = 0 /* Index of string descriptor */
 };
 
-static USB_HID_DESCR hid_desc = {
+static const USB_HID_DESCR hid_desc = {
 	.bLength = sizeof(USB_HID_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_HID,
 	.bcdHID = 0x0100,
@@ -38,7 +38,7 @@ static USB_HID_DESCR hid_desc = {
 	.wDescriptorLengthH = 0x00
 };
 
-static USB_ENDP_DESCR read_ep_desc = {
+static const USB_ENDP_DESCR read_ep_desc = {
 	.bLength = sizeof(USB_ENDP_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_ENDP,
 	.bEndpointAddress = 0x80 | EP_NUM, /* IN endpoint */
@@ -47,7 +47,7 @@ static USB_ENDP_DESCR read_ep_desc = {
 	.bInterval = 0xff /* polling interval */
 };
 
-static USB_ENDP_DESCR write_ep_desc = {
+static const USB_ENDP_DESCR write_ep_desc = {
 	.bLength = sizeof(USB_ENDP_DESCR),
 	.bDescriptorType = USB_DESCR_TYP_ENDP,
 	.bEndpointAddress = EP_NUM, /* IN endpoint */

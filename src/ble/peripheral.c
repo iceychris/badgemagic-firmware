@@ -3,6 +3,7 @@
 #include "CH58x_common.h"
 #include "CH58xBLE_LIB.h"
 #include "setup.h"
+#include "../player.h"
 
 #include "../font.h"
 #include "../leddrv.h"
@@ -45,7 +46,7 @@ typedef struct
 extern volatile uint16_t fb[LED_COLS];
 
 // GAP - SCAN RSP data (max size = 31 bytes)
-static uint8 scanRspData[] = {
+static const uint8 scanRspData[] = {
 	// complete name
 	16, // length of this section
 	GAP_ADTYPE_LOCAL_NAME_COMPLETE,
@@ -69,7 +70,7 @@ static uint8 scanRspData[] = {
 
 // GAP - Advertisement data (max size = 31 bytes)
 // keep short, save energy, save the planet
-static uint8 advertData[] = {
+static const uint8 advertData[] = {
 	0x02, // section length
 	GAP_ADTYPE_FLAGS,
 	GAP_ADTYPE_FLAGS_GENERAL | GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED,
@@ -82,7 +83,7 @@ static uint8 advertData[] = {
 };
 
 // GAP GATT Attributes
-static uint8 devName[GAP_DEVICE_NAME_LEN] = "LED Badge Magic";
+static const uint8 devName[GAP_DEVICE_NAME_LEN] = "LED Badge Magic";
 
 // Connection item list
 static peripheralConnItem_t conn_list;
@@ -108,11 +109,13 @@ static void show_notice(char *text)
 	leave_charging_screen();
 	memset((void *)fb, 0, sizeof(fb));
 	fb_puts(text, 6, 4, 2);
+	player_hold(TRUE);
 	notice_shown = TRUE;
 }
 
 static void clear_notice()
 {
+	player_hold(FALSE);
 	if(notice_shown) {
 		memset((void *)fb, 0, sizeof(fb));
 		notice_shown = FALSE;
@@ -195,6 +198,8 @@ static void link_onEstablished(gapRoleEvent_t *pe)
 	conn_list.connTimeout = e->connTimeout;
 	enable_advertising(FALSE);
 	leave_charging_screen();
+	// Securing the link must not compete with an animation for the CPU
+	player_hold(TRUE);
 	// An unpaired central must not hold the only connection forever
 	tmos_start_task(taskid, PAIRING_TIMEOUT_EVT, PAIRING_TIMEOUT);
 }
@@ -255,20 +260,20 @@ static void gap_onStateChange(gapRole_States_t newState, gapRoleEvent_t *pEvent)
 }
 
 // GAP Role Callbacks
-static gapRolesCBs_t gap_handlers = {
+static const gapRolesCBs_t gap_handlers = {
 	gap_onStateChange,
 	NULL,
 	gap_onParamUpdate
 };
 
 // Broadcast Callbacks
-static gapRolesBroadcasterCBs_t broadcast_handlers = {
+static const gapRolesBroadcasterCBs_t broadcast_handlers = {
 	NULL,
 	NULL
 };
 
 // GAP Bond Manager Callbacks
-static gapBondCBs_t bond_managers = {
+static const gapBondCBs_t bond_managers = {
 	pairing_onPasscode,
 	pairing_onState,
 	NULL
@@ -352,17 +357,17 @@ static void gap_init()
 {
 	GAPRole_PeripheralInit();
 
-	static uint16 desired_min_interval = 6;
-	static uint16 desired_max_interval = 500;
+	uint16 desired_min_interval = 6;
+	uint16 desired_max_interval = 500;
 
-	// Set the GAP Role Parameters
-	GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
-	GAPRole_SetParameter(GAPROLE_ADVERT_DATA, sizeof(advertData), advertData);
+	// Set the GAP Role Parameters (copied synchronously by LIBCH58xBLE)
+	GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), (void *)scanRspData);
+	GAPRole_SetParameter(GAPROLE_ADVERT_DATA, sizeof(advertData), (void *)advertData);
 	GAPRole_SetParameter(GAPROLE_MIN_CONN_INTERVAL, sizeof(uint16), &desired_min_interval);
 	GAPRole_SetParameter(GAPROLE_MAX_CONN_INTERVAL, sizeof(uint16), &desired_max_interval);
 	
 	// Set the GAP Characteristics
-	GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, devName);
+	GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, (void *)devName);
 	GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, MIN_ADV_INTERVAL);
 	GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, MAX_ADV_INTERVAL);
 
@@ -377,7 +382,7 @@ static void gap_init()
 	GAPBondMgr_SetParameter(GAPBOND_PERI_IO_CAPABILITIES, sizeof(uint8), &ioCap);
 	GAPBondMgr_SetParameter(GAPBOND_PERI_BONDING_ENABLED, sizeof(uint8), &bonding);
 
-	GAPRole_BroadcasterSetCB(&broadcast_handlers);
+	GAPRole_BroadcasterSetCB((gapRolesBroadcasterCBs_t *)&broadcast_handlers);
 
 	GGS_AddService(GATT_ALL_SERVICES);
 	GATTServApp_AddService(GATT_ALL_SERVICES);
@@ -390,5 +395,6 @@ void peripheral_init()
 	initConn(&conn_list);
 	gap_init();
 
-	GAPRole_PeripheralStartDevice(taskid, &bond_managers, &gap_handlers);
+	GAPRole_PeripheralStartDevice(taskid, (gapBondCBs_t *)&bond_managers,
+				(gapRolesCBs_t *)&gap_handlers);
 }

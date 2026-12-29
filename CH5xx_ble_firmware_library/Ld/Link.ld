@@ -49,6 +49,11 @@ SECTIONS
 		*(.text.*)
 		*(.rodata)
 		*(.rodata*)
+		*(.srodata.cst16)
+		*(.srodata.cst8)
+		*(.srodata.cst4)
+		*(.srodata.cst2)
+		*(.srodata .srodata.*)
   *(.sdata2.*)
 		*(.glue_7)
 		*(.glue_7t)
@@ -141,12 +146,6 @@ SECTIONS
     	PROVIDE( __global_pointer$ = . + 0x800 );
     	*(.sdata .sdata.*)
     	*(.gnu.linkonce.s.*)
-    	. = ALIGN(8);
-    	*(.srodata.cst16)
-    	*(.srodata.cst8)
-    	*(.srodata.cst4)
-    	*(.srodata.cst2)
-    	*(.srodata .srodata.*)
     	. = ALIGN(4);
 		PROVIDE( _edata = .);
 	} >RAM AT>FLASH

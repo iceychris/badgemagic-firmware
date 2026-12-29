@@ -19,7 +19,7 @@ void usb_set_address(uint8_t ad)
 	address = ad;
 }
 
-void ctrl_start_load_block(void *buf, uint16_t len)
+void ctrl_start_load_block(const void *buf, uint16_t len)
 {
 	usb_start_load_block(ep0buf, buf, len, 1);
 }
@@ -31,7 +31,7 @@ static void route_interfaces(USB_SETUP_REQ *request)
 	uint8_t ifn = request->wIndex & 0xff;
 	PRINT("wInterfaceNumber: 0x%02x\n", ifn);
 
-	if (if_handlers[ifn])
+	if (ifn < USB_INTERFACES && if_handlers[ifn])
 		if_handlers[ifn](request);
 }
 
@@ -94,7 +94,7 @@ static void route_enpoints()
 
 	uint8_t ep_num = R8_USB_INT_ST & MASK_UIS_ENDP;
 
-	if (ep_num < 8 && ep_handlers[ep_num])
+	if (ep_num < USB_ENDPOINTS && ep_handlers[ep_num])
 		ep_handlers[ep_num]();
 }
 

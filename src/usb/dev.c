@@ -7,7 +7,7 @@ extern uint8_t *cfg_desc;
 
 void usb_set_address(uint8_t ad);
 
-USB_DEV_DESCR dev_desc = {
+const USB_DEV_DESCR dev_desc = {
 	.bLength = sizeof(USB_DEV_DESCR),
 	.bDescriptorType = 0x01,
 	.bcdUSB = 0x0110,
@@ -28,13 +28,13 @@ USB_DEV_DESCR dev_desc = {
 };
 
 /* String Descriptor Zero, Specifying Languages Supported by the Device */
-static uint8_t lang_desc[] = {
+static const uint8_t lang_desc[] = {
 	0x04,       /* bLength */
 	0x03,       /* bDescriptorType */
 	0x09, 0x04  /* wLANGID - en-US */
 };
 
-static uint16_t vendor_info[] = {
+static const uint16_t vendor_info[] = {
 	36 | /* bLength */
 	0x03 << 8, /* bDescriptorType */
 
@@ -43,7 +43,7 @@ static uint16_t vendor_info[] = {
 	'W', 'A', 'S', ' ', 'H', 'E', 'R', 'E'
 };
 
-static uint16_t product_info[] = {
+static const uint16_t product_info[] = {
 	32 | /* bLength */
 	0x03 << 8, /* bDescriptorType */
 
@@ -53,7 +53,7 @@ static uint16_t product_info[] = {
 	'M', 'a', 'g', 'i', 'c'
 };
 
-static uint16_t serial_number[] = {
+static const uint16_t serial_number[] = {
 #ifndef HARDWARE_REV1
 	4 +
 #endif
@@ -91,11 +91,11 @@ static void desc_config(USB_SETUP_REQ *request)
 
 static void desc_string(USB_SETUP_REQ *request)
 {
-	uint8_t *string_index[32] = {
+	const uint8_t *string_index[32] = {
 		lang_desc,
-		vendor_info,
-		product_info,
-		serial_number
+		(const uint8_t *)vendor_info,
+		(const uint8_t *)product_info,
+		(const uint8_t *)serial_number
 	};
 	uint8_t index = request->wValue & 0xff;
 	if (index <= sizeof(string_index))

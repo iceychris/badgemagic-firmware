@@ -27,7 +27,7 @@ void fb_fill(uint16_t *fb, uint16_t v)
 	}
 }
 
-int ani_xbm_next_frame(xbm_t *xbm, uint16_t *fb, int col, int row)
+int ani_xbm_next_frame(const xbm_t *xbm, uint16_t *fb, int col, int row)
 {
 	static int i;
 
@@ -41,7 +41,7 @@ int ani_xbm_next_frame(xbm_t *xbm, uint16_t *fb, int col, int row)
 	return ++i;
 }
 
-int ani_xbm_scroll_up(xbm_t *xbm, int vh, 
+int ani_xbm_scroll_up(const xbm_t *xbm, int vh, 
 				uint16_t *fb, int col, int row)
 {
 	static int i;
@@ -56,7 +56,7 @@ int ani_xbm_scroll_up(xbm_t *xbm, int vh,
 	return ++i;
 }
 
-static int scroll_pt_next(xbm_t *xbm, int vh, int pt, 
+static int scroll_pt_next(const xbm_t *xbm, int vh, int pt, 
 				uint16_t *fb, int col, int row)
 {
 	static int i;
@@ -75,7 +75,7 @@ static int scroll_pt_next(xbm_t *xbm, int vh, int pt,
 	return ++i;
 }
 
-static int scroll_pb_next( xbm_t *xbm, int vh, int pb, 
+static int scroll_pb_next(const xbm_t *xbm, int vh, int pb, 
 				uint16_t *fb, int col, int row)
 {
 	static int i;
@@ -94,7 +94,7 @@ static int scroll_pb_next( xbm_t *xbm, int vh, int pb,
 	return ++i;
 }
 
-int ani_xbm_scrollup_pad( xbm_t *xbm, int vh, int pt, int pb,
+int ani_xbm_scrollup_pad(const xbm_t *xbm, int vh, int pt, int pb,
 				uint16_t *fb, int col, int row)
 {
 	static int i;
@@ -115,7 +115,7 @@ int ani_xbm_scrollup_pad( xbm_t *xbm, int vh, int pt, int pb,
 /**
  * Infinite scroll up
  */
-int ani_xbm_scrollup_inf(xbm_t *xbm, uint16_t *fb, 
+int ani_xbm_scrollup_inf(const xbm_t *xbm, uint16_t *fb, 
 				int vh, int col, int row)
 {
 	static int i, r;
