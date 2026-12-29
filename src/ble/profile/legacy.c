@@ -3,6 +3,7 @@
 #include "../../data.h"
 #include "../../power.h"
 #include "../../update.h"
+#include "../../program.h"
 #include "../../leddrv.h"
 #include "../../player.h"
 
@@ -30,6 +31,10 @@ static bStatus_t receive(uint8_t *val, uint16_t len)
 {
     if (len != 17) {
         return ATT_ERR_INSUFFICIENT_KEY_SIZE;
+    }
+
+    if (val[0] >= PROGRAM_PACKET) {
+        return program_receive(val);
     }
 
     if (val[0] & UPDATE_PACKET) {

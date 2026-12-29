@@ -309,7 +309,7 @@ or 0000fee1-0000-1000-8000-00805f9b34fb
 
 ## WebAssembly animations
 
-The badge runs an animation as a small WebAssembly module, up to 20 times a second, without a Bluetooth connection. A program whose frame takes longer than 25 ms runs slower: the badge pauses after each frame for as long as the frame took, so Bluetooth keeps working. The interpreter is [wasm3](https://github.com/wasm3/wasm3), a git submodule in `lib/wasm3`: run `git submodule update --init` after cloning. For now the programs are compiled into the firmware image (`src/wasm/programs/`); KEY2 switches to the next one. While frames are streamed over Bluetooth the stream has the display, and the program continues two seconds after the last streamed frame.
+The badge runs an animation as a small WebAssembly module, up to 20 times a second, without a Bluetooth connection. A program whose frame takes longer than 25 ms runs slower: the badge pauses after each frame for as long as the frame took, so Bluetooth keeps working. The interpreter is [wasm3](https://github.com/wasm3/wasm3), a git submodule in `lib/wasm3`: run `git submodule update --init` after cloning. Some programs are compiled into the firmware image (`src/wasm/programs/`), and one more can be [sent over Bluetooth](#sending-a-program-over-bluetooth); KEY2 switches to the next one. While frames are streamed over Bluetooth the stream has the display, and the program continues two seconds after the last streamed frame.
 
 ### What a program looks like
 
@@ -340,6 +340,40 @@ Programs are treated as untrusted. A module is validated when it is loaded, ever
 | 1 | Rejected: malformed, invalid, too big, or not using the interface above |
 | 2 | Trapped: division by zero, `unreachable`, access outside its memory, calls nested too deep |
 | 3 | Out of fuel: a frame did not finish within its budget |
+
+### Sending a program over Bluetooth
+
+A paired device can replace one program without installing firmware. The program is kept in the data flash, so it survives a power cycle, and KEY2 reaches it after the built-in ones. It is treated like every other program: validated when loaded, limited in fuel, memory and stack.
+
+The packets go to the characteristic `0xFEE1` that also takes frames and firmware, are 17 bytes long and need the authenticated link. Numbers are little endian.
+
+| First byte | Rest | Meaning |
+|---|---|---|
+| `0xD0` | size (4 bytes), CRC-32 (4 bytes) | Begin: removes the stored program and expects `size` bytes, 1 to 2048. Refused with an error for another size. |
+| `0xE0 + n` | 16 bytes | The next chunk, `n` being its number modulo 32. The last one is padded. A chunk that is not the next one is skipped, so after a loss nothing is stored out of place. |
+| `0xD1` | | Erase: removes the stored program. |
+
+With the last chunk the badge compares the CRC-32 (the one of zlib) of what is in the flash with the announced one. Only then does it mark the program as present and start it right away, so the sender can learn what became of it. Streamed frames take the display back as usual: a sender pauses its stream until it has read the result. Firmware without this feature answers `0xD0` with an error and ignores the chunks.
+
+The result is read, not notified: the Software Revision String (`0x2A28`) of the Device Information service holds 15 characters, for example `P130170A1B2C3D4`. A firmware that answers anything not starting with `P1` cannot receive programs.
+
+| Characters | Meaning |
+|---|---|
+| `P1` | Version of this report |
+| 1 digit | `0` no program, `1` upload under way, `2` stored but not run yet, `3` running, `4` rejected, `5` trapped, `6` out of fuel (the three statuses below), `7` the upload failed its checksum or the flash |
+| 4 hex digits | Bytes of the current upload that arrived, in whole chunks. A sender continues from there after a loss. |
+| 8 hex digits | CRC-32 of the program that is stored or being received |
+
+A stored program stays at `2` while something else has the display: a stream, the charging screen, or pairing.
+
+Where it is stored, and what that costs:
+
+- Data flash offsets `0x7000` to `0x78FF`: one page for size, checksum and a marker, eight for the program. The bitmaps of the original firmware start at offset 0 and would reach this area with more than 28 KB of them; the Bluetooth bonds are at `0x7E00`. The upper half of the code flash is not available, the updater needs it.
+- Chunks are written as they arrive, so the upload needs no buffer in RAM. Every upload erases and writes up to nine pages.
+- The program runs from the flash in place and is limited by the 3 KB of RAM of the interpreter long before it reaches 2048 bytes.
+- A program that crashes the badge on every start would keep it from being replaced, as a crash restarts the badge. A new program therefore only starts by itself after a restart once it has drawn 600 frames (30 seconds) without failing. Until then the badge starts with the first built-in program, and KEY2 or a new upload starts the stored one.
+
+`test/program` tests the receiving side on the host with damaged, truncated, oversized and random packets: `make -C test/program`.
 
 ### Working on it
 

@@ -90,6 +90,7 @@ src/resource.c \
 src/animation.c \
 src/font.c \
 src/player.c \
+src/program.c \
 src/wasm/anim.c \
 src/wasm/arena.c \
 src/wasm/m3_core_wrap.c \
