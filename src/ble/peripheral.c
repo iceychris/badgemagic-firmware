@@ -428,6 +428,15 @@ int ble_forget_bonds(void)
 	return TRUE;
 }
 
+void ble_bootloader_notice(int on)
+{
+	if(on) {
+		show_notice("BOOT");
+	} else {
+		show_pairing_state();
+	}
+}
+
 void ble_enable_advertise()
 {
 	uint8 e = TRUE;

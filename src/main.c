@@ -42,6 +42,10 @@ enum MODES {
 #define ANI_MARQUE_SPEED_T    (100000) // uS
 #define ANI_FLASH_SPEED_T     (500000) // uS
 #define SCAN_BOOTLD_BTN_SPEED_T         (200000) // uS
+// Polls of the held KEY2, well beyond the time it takes to open pairing with
+// the same button: about 3 s until BOOT shows, 5 s until the bootloader starts
+#define BOOTLD_NOTICE_POLLS             (15)
+#define BOOTLD_RESET_POLLS              (25)
 #define ANI_SPEED_STRATEGY(speed_level) \
 				(ANI_BASE_SPEED_T - ((speed_level) \
 				* ANI_BASE_SPEED_T / 8))
@@ -149,6 +153,45 @@ void poweroff()
 	LowPower_Shutdown(0);
 }
 
+// The boot ROM only looks at KEY2 after a power-on reset, which a plain software
+// reset is not. Detuning the 32 kHz oscillator first makes it one: the vendor
+// library does the same in HardFault_Handler and UserOptionByte_Active.
+__HIGH_CODE
+__attribute__((noinline, noreturn))
+static void power_on_reset()
+{
+	uint32_t irqs;
+
+	// An interrupt would outlast the few cycles a safe access stays open
+	SYS_DisableAllIrq(&irqs);
+	FLASH_ROM_SW_RESET();
+	while (1) {
+		sys_safe_access_enable();
+		R16_INT32K_TUNE = 0xFFFF;
+		sys_safe_access_enable();
+		R8_RST_WDOG_CTRL |= RB_SOFTWARE_RESET;
+		sys_safe_access_disable();
+	}
+}
+
+static void scan_bootloader_button()
+{
+	static int hold;
+
+	if (!isPressed(KEY2)) {
+		if (hold >= BOOTLD_NOTICE_POLLS)
+			ble_bootloader_notice(FALSE);
+		hold = 0;
+		return;
+	}
+	hold++;
+	// Drawn on every poll, as a streamed frame may replace it
+	if (hold >= BOOTLD_NOTICE_POLLS)
+		ble_bootloader_notice(TRUE);
+	if (hold > BOOTLD_RESET_POLLS)
+		power_on_reset();
+}
+
 static uint16_t common_tasks(tmosTaskID task_id, uint16_t events)
 {
 	static int marque_step, flash_step;
@@ -207,12 +250,7 @@ static uint16_t common_tasks(tmosTaskID task_id, uint16_t events)
 	}
 
 	if (events & SCAN_BOOTLD_BTN) {
-		static uint32_t hold;
-		hold = isPressed(KEY2) ? hold + 1 : 0;
-		// Well beyond the time it takes to open pairing with the same button
-		if (hold > 40) {
-			reset_jump();
-		}
+		scan_bootloader_button();
 
 		return events ^ SCAN_BOOTLD_BTN;
 	}

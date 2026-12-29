@@ -49,7 +49,7 @@ There are no prebuilt binaries of this fork: [build](#build) the image for your 
 
 ### First installation
 
-The manufacturer's firmware cannot be updated from the outside, so the first installation goes through the bootloader of the chip. The bootloader only starts when the chip powers up, or resets, while KEY2 is held. KEY2 is the button on pin PB22, on most boards the one near the USB port. A badge with its battery connected never loses power, so there are two ways in:
+The manufacturer's firmware cannot be updated from the outside, so the first installation goes through the bootloader of the chip. The bootloader only starts when the chip goes through a power-on reset while KEY2 is held. KEY2 is the button on pin PB22, on most boards the one near the USB port. A badge with its battery connected never loses power, so there are two ways in:
 
 - Disconnect the battery, then hold KEY2 while plugging in the USB cable.
 - Or plug in the USB cable, hold KEY2, and short capacitor C3 for a moment with metal tweezers. Its place differs between boards, and a slip can damage the badge: see the [photos in the upstream firmware](https://github.com/fossasia/badgemagic-firmware#installation).
@@ -105,7 +105,9 @@ The badge collects the image in the unused upper half of its flash, and only rep
 
 Every paired device can install firmware this way. The update goes through the firmware itself: an image without it, or one whose Bluetooth does not work, has to be replaced through the bootloader. The same applies if power is lost in the few seconds in which the new image is copied into place. Images are limited to 224 KiB.
 
-To replace a firmware through the bootloader, enter it as for the first installation and run `wchisp flash build/badgemagic-ch582.bin`. This keeps the pairings; `install.sh` would erase them.
+To enter the bootloader from this firmware, keep holding KEY2. After half a second pairing opens (or closes, if it was open), after about three seconds the display shows `BOOT`, and after about five seconds the badge resets into the bootloader: keep KEY2 held until the single LED lights up. Releasing KEY2 while `BOOT` is shown goes back. This has only been built, not yet confirmed on a badge. If it does not work, or the firmware no longer runs, enter the bootloader as for the first installation.
+
+To replace a firmware through the bootloader, enter it and run `wchisp flash build/badgemagic-ch582.bin`. This keeps the pairings; `install.sh` would erase them.
 
 To show something on the badge, run the [badge-dashboard](https://github.com/Legion2/badge-dashboard) app.
 

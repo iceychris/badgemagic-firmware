@@ -16,5 +16,8 @@ int ble_cancel_pairing(void);
 // Forgets all bonds. Returns false and does nothing unless pairing is open.
 // Safe to call from an interrupt
 int ble_forget_bonds(void);
+// Announces that KEY2 is about to start the bootloader, or goes back to the
+// pairing state. Not safe to call from an interrupt
+void ble_bootloader_notice(int on);
 
 #endif /* __BLE_SETUP_H__ */
