@@ -49,6 +49,9 @@ enum MODES {
 #define ANI_FLASH           (1 << 2)
 #define SCAN_BOOTLD_BTN     (1 << 3)
 #define BLE_NEXT_STEP       (1 << 4)
+#define CHARGING_STEP       (1 << 5)
+
+#define CHARGING_STEP_T     (500000) // uS
 
 #define CHARGE_STT_PIN      GPIO_Pin_0 // PA0
 
@@ -64,11 +67,25 @@ static void change_brightness()
 	NEXT_STATE(brightness, 0, BRIGHTNESS_LEVELS);
 }
 
+void leave_charging_screen()
+{
+	if (mode != BOOT)
+		return;
+	mode = NORMAL;
+	memset((void *)fb, 0, sizeof(fb));
+}
+
 __HIGH_CODE
 static void change_mode()
 {
-	NEXT_STATE(mode, 0, MODES_COUNT);
+	if (mode == BOOT) {
+		leave_charging_screen();
+	} else {
+		NEXT_STATE(mode, 0, MODES_COUNT);
+	}
 }
+
+static void charging_step();
 
 __HIGH_CODE
 static void bm_transition()
@@ -117,8 +134,8 @@ void poweroff()
 	GPIOB_ModeCfg(GPIO_Pin_All, GPIO_ModeIN_Floating);
 
 	// Configure wake-up
-	GPIOA_ModeCfg(KEY1_PIN, GPIO_ModeIN_PD);
-	GPIOA_ITModeCfg(KEY1_PIN, GPIO_ITMode_RiseEdge);
+	GPIOA_ModeCfg(KEY1_PIN, KEY1_PULL_MODE);
+	GPIOA_ITModeCfg(KEY1_PIN, KEY1_WAKE_EDGE);
 	GPIOA_ModeCfg(CHARGE_STT_PIN, GPIO_ModeIN_PU);
 	GPIOA_ITModeCfg(CHARGE_STT_PIN, GPIO_ITMode_FallEdge);
 	PFIC_EnableIRQ(GPIO_A_IRQn);
@@ -218,6 +235,12 @@ static uint16_t common_tasks(tmosTaskID task_id, uint16_t events)
 		return events ^ BLE_NEXT_STEP;
 	}
 
+	if (events & CHARGING_STEP) {
+		charging_step();
+
+		return events ^ CHARGING_STEP;
+	}
+
 	return 0;
 }
 
@@ -293,6 +316,9 @@ void spawn_tasks()
 	tmos_start_reload_task(common_taskid, SCAN_BOOTLD_BTN, 
 	 			SCAN_BOOTLD_BTN_SPEED_T / 625);
 	// tmos_start_task(common_taskid, ANI_NEXT_STEP, 500000 / 625);
+
+	tmos_start_reload_task(common_taskid, CHARGING_STEP, CHARGING_STEP_T / 625);
+	tmos_set_event(common_taskid, CHARGING_STEP);
 }
 
 void ble_start()
@@ -333,26 +359,19 @@ static void debug_init()
 	UART1_BaudRateCfg(921600);
 }
 
-uint16_t adcBuff[40];
 static int read_batt_raw()
 {
 	int ret = 0;
 	/* adc 1 - pa5 */
-	PRINT("\n2.Single channel sampling...\n");
 	GPIOA_ModeCfg(GPIO_Pin_5, GPIO_ModeIN_Floating);
 	ADC_ExtSingleChSampInit(SampleFreq_3_2, ADC_PGA_0);
 
 	int16_t RoughCalib_Value = ADC_DataCalib_Rough();
-	PRINT("RoughCalib_Value =%d \n", RoughCalib_Value);
 
 	ADC_ChannelCfg(1);
 
 	for(int i = 0; i < 20; i++) {
-		adcBuff[i] = ADC_ExcutSingleConver() + RoughCalib_Value;
-		ret += adcBuff[i];
-	}
-	for(int i = 0; i < 20; i++) {
-		PRINT("%d \n", adcBuff[i]);
+		ret += ADC_ExcutSingleConver() + RoughCalib_Value;
 	}
 
 	return ret / 20;
@@ -402,26 +421,34 @@ static int bat_raw2percent(int r)
 	return 100;
 }
 
-static void disp_charging()
+// Runs as a task next to the Bluetooth stack, so that the badge can be
+// reached and updated while it charges
+static void charging_step()
 {
-	int blink = 0;
-	while (mode == BOOT) {
-		int percent = bat_raw2percent(read_batt_raw());
+	static int step;
 
-		if (is_charging()) {
-			disp_bat_stt(blink ? percent : 0, 2, 2);
-			if (ani_xbm_next_frame(&fabm_xbm, fb, 16, 0) == 0) {
-				fb_puts(VERSION_ABBR, sizeof(VERSION_ABBR), 16, 2);
-				fb_putchar(' ', 40, 2);
-			}
-			blink = !blink;
-			DelayMs(500);
-		} else {
-			disp_bat_stt(percent, 7, 2);
-			DelayMs(500);
-			return;
-		}
+	if (mode != BOOT) {
+		tmos_stop_task(common_taskid, CHARGING_STEP);
+		return;
 	}
+
+	int percent = bat_raw2percent(read_batt_raw());
+	if (is_charging()) {
+		disp_bat_stt((step % 2) ? percent : 0, 2, 2);
+		if (ani_xbm_next_frame(&fabm_xbm, fb, 16, 0) == 0) {
+			fb_puts(VERSION_ABBR, sizeof(VERSION_ABBR), 16, 2);
+			fb_putchar(' ', 40, 2);
+		}
+	} else if (step == 0) {
+		disp_bat_stt(percent, 7, 2);
+	} else {
+		leave_charging_screen();
+	}
+	step++;
+
+	// KEY1 may have ended the screen from its interrupt while this drew
+	if (mode != BOOT)
+		memset((void *)fb, 0, sizeof(fb));
 }
 
 int main()
@@ -448,8 +475,6 @@ int main()
 	btn_onLongPress(KEY1, change_brightness);
 	btn_onLongPress(KEY2, ble_pairing_button);
 
-	disp_charging();
-	
 	//play_splash(&splash, 0, 0);
 
 	//load_bmlist();
@@ -468,7 +493,6 @@ int main()
 	ble_enable_advertise();
 	spawn_tasks();
 
-	mode = NORMAL;
 	while (1) {
 		handle_mode_transition();
 		TMOS_SystemProcess();

@@ -23,7 +23,7 @@ cp .env.template .env
     bash flash.sh
     ```
 
-- Default to `DEBUG=1` and `USBC_VERSION=1`
+- Default to `DEBUG=1` and `LED_T_PB6=1`, see [Board variants](#board-variants)
 
 - Simplify the bluetooth protocol and allow sending streaming full framebuffers over BLE while the device is on
 
@@ -44,7 +44,7 @@ To forget all paired devices, hold KEY2 until the display shows `PAIR`, release 
 
 > **Warning:** Flashing a badge this firmware does not support can brick it. Many LED badges look the same from outside. Open the badge and check that the chip is marked **CH582M** and that the display has **44** columns.
 
-There are no prebuilt binaries of this fork: [build](#build) the image first. Install [wchisp](https://github.com/ch32-rs/wchisp?tab=readme-ov-file#installing).
+There are no prebuilt binaries of this fork: [build](#build) the image for your [board variant](#board-variants) first. Install [wchisp](https://github.com/ch32-rs/wchisp?tab=readme-ov-file#installing).
 
 ### First installation
 
@@ -53,17 +53,13 @@ The manufacturer's firmware cannot be updated from the outside, so the first ins
 - Disconnect the battery, then hold KEY2 while plugging in the USB cable.
 - Or plug in the USB cable, hold KEY2, and short capacitor C3 for a moment with metal tweezers. Its place differs between boards, and a slip can damage the badge: see the [photos in the upstream firmware](https://github.com/fossasia/badgemagic-firmware#installation).
 
-A single lit LED near the middle of the display shows that the bootloader runs. It only waits for about ten seconds, so type the command first and start it right after entering the bootloader:
+A single lit LED near the middle of the display shows that the bootloader runs. It only waits for about ten seconds, so start the installation first and enter the bootloader while it waits:
 
 ```sh
-wchisp info 2>&1 | grep 'Chip: CH582' \
-	&& wchisp eeprom dump eeprom-backup.bin \
-	&& wchisp config reset \
-	&& wchisp eeprom erase \
-	&& wchisp flash build/badgemagic-ch582.bin
+./install.sh build/badgemagic-ch582.bin
 ```
 
-It stops without changing anything if the chip is not a CH582. Otherwise it saves the data flash of the badge to a file, resets the chip configuration, erases the data flash and writes the firmware. The data flash is erased because the manufacturer's firmware keeps data of its own where this firmware stores its pairings.
+The script stops if the chip is not a CH582. Otherwise it saves the data flash of the badge to a file, resets the chip configuration, erases the data flash and writes the firmware. The data flash is erased because the manufacturer's firmware keeps data of its own where this firmware stores its pairings.
 
 To be able to go back to the manufacturer's firmware, read it out **before** the first installation, as described for the [upstream firmware](https://github.com/fossasia/badgemagic-firmware#restoring-the-original-firmware). It cannot be read afterwards.
 
@@ -73,18 +69,26 @@ These steps follow the procedure of the upstream firmware. With this fork they h
 
 ### Board variants
 
-The boards differ in how the display and the buttons are wired. This fork builds for the second-generation USB-C board with LED pin T on PB6. If display columns 39 and 40 stay dark, the board has that pin on PB23:
+The boards differ in how the display and the buttons are wired. The variant is chosen when building:
 
-```sh
-make clean
-make USBC_VERSION=0
-```
+| Board | Build command |
+|-------|---------------|
+| Second generation (USB-C), LED pin T on PB6 | `make` |
+| Second generation (USB-C), LED pin T on PB23 | `LED_T_PB6=0 make` |
+| Third generation (USB-C) | `HARDWARE_REV3=1 make` |
+| First generation (Micro-USB) | `HARDWARE_REV1=1 LED_T_PB6=0 make` |
 
-As long as the six digits of the pairing code can still be read, this build can be installed over Bluetooth. Third-generation boards, and boards whose KEY1 connects pin PA1 to GND, are not supported yet. The [upstream firmware](https://github.com/fossasia/badgemagic-firmware#building-and-flashing-per-hardware-variant) helps to identify a board.
+Add `KEY1_ACTIVE_LOW=1` for a board whose KEY1 connects pin PA1 to GND instead of to VCC. Switching variants needs `make clean` first.
 
-### While charging
+Only the first row has run on a badge with this fork. The other pin assignments are taken from the [upstream firmware](https://github.com/fossasia/badgemagic-firmware#building-and-flashing-per-hardware-variant), which also helps to identify a board.
 
-A badge that starts while its battery charges shows the charging screen and does not start Bluetooth until KEY1 is pressed or charging ends. The badge also restarts after an update: if it cannot be found afterwards, press KEY1.
+A wrong variant does no harm and shows as follows. As long as the six digits of the pairing code can still be read, the right variant can be installed over Bluetooth.
+
+| Symptom | Change |
+|---------|--------|
+| Display columns 39 and 40 stay dark | the other value of `LED_T_PB6` |
+| Several columns and scattered LEDs stay dark | `HARDWARE_REV3` |
+| KEY1 does nothing | `KEY1_ACTIVE_LOW=1` |
 
 
 ### Updating over Bluetooth
@@ -100,7 +104,7 @@ The badge collects the image in the unused upper half of its flash, and only rep
 
 Every paired device can install firmware this way. The update goes through the firmware itself: an image without it, or one whose Bluetooth does not work, has to be replaced through the bootloader. The same applies if power is lost in the few seconds in which the new image is copied into place. Images are limited to 224 KiB.
 
-To replace a firmware through the bootloader, enter it as for the first installation and run only `wchisp flash build/badgemagic-ch582.bin`. This keeps the pairings.
+To replace a firmware through the bootloader, enter it as for the first installation and run `wchisp flash build/badgemagic-ch582.bin`. This keeps the pairings; `install.sh` would erase them.
 
 To show something on the badge, run the [badge-dashboard](https://github.com/Legion2/badge-dashboard) app.
 
@@ -173,11 +177,20 @@ Set the toolchain location to the path of its tools up to and including the pref
 export PREFIX=../xpack-riscv-none-elf-gcc-13.4.0-1/bin/riscv-none-elf-
 ```
 
-Simply run `make` to build the firmware, with the output directed to the `build/` directory. See [Board variants](#board-variants) for a board with different wiring. To specify a custom output directory:
+Simply run `make` to build the firmware, with the output directed to the `build/` directory. See [Board variants](#board-variants) for the other boards. To specify a custom output directory:
 
 ```sh
 BUILD_DIR=custom-dir make
 ```
+
+> [!NOTE]
+>
+> Switching the board variant will require a clean build to make sure the new
+> build does not contain the previous build blob. To rebuild:
+>
+> ```sh
+> make clean all
+> ```
 
 To flash the firmware, enter the bootloader, then run:
 

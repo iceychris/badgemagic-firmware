@@ -6,6 +6,7 @@
 
 #include "../font.h"
 #include "../leddrv.h"
+#include "../power.h"
 
 #define ADV_UUID    (0xFEE0)
 
@@ -104,6 +105,7 @@ static uint8 notice_shown = FALSE;
 
 static void show_notice(char *text)
 {
+	leave_charging_screen();
 	memset((void *)fb, 0, sizeof(fb));
 	fb_puts(text, 6, 4, 2);
 	notice_shown = TRUE;
@@ -192,6 +194,7 @@ static void link_onEstablished(gapRoleEvent_t *pe)
 	conn_list.connSlaveLatency = e->connLatency;
 	conn_list.connTimeout = e->connTimeout;
 	enable_advertising(FALSE);
+	leave_charging_screen();
 	// An unpaired central must not hold the only connection forever
 	tmos_start_task(taskid, PAIRING_TIMEOUT_EVT, PAIRING_TIMEOUT);
 }

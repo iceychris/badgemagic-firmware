@@ -31,8 +31,6 @@ goes onto a badge therefore has to keep the Bluetooth update working:
   area of the updater, so nothing else may be placed there.
 - The image must boot, advertise and accept the existing pairings. A crash at startup can only be
   repaired through the bootloader.
-- On `master` the charging screen runs before Bluetooth starts and ends on a KEY1 press or when
-  charging stops. A badge that restarts while charging is unreachable until then.
 
 ## Rules the hardware imposes
 
@@ -48,6 +46,8 @@ goes onto a badge therefore has to keep the Bluetooth update working:
 - **Writes are only accepted on an authenticated link.** New devices pair only for a minute after
   a long press on KEY2. Pairings live in the data flash at offset `0x7E00`: keep other data away
   from that page.
+- **Board wiring is chosen at build time** (`HARDWARE_REV1`, `HARDWARE_REV3`, `LED_T_PB6`,
+  `KEY1_ACTIVE_LOW`, see `README.md`). Only the default has run on a badge.
 - **Buttons:** KEY1 is PA1 (power, brightness), KEY2 is PB22 (pairing). PB22 is also the boot pin
   of the chip.
 
