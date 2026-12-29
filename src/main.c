@@ -209,7 +209,8 @@ static uint16_t common_tasks(tmosTaskID task_id, uint16_t events)
 	if (events & SCAN_BOOTLD_BTN) {
 		static uint32_t hold;
 		hold = isPressed(KEY2) ? hold + 1 : 0;
-		if (hold > 10) {
+		// Well beyond the time it takes to open pairing with the same button
+		if (hold > 40) {
 			reset_jump();
 		}
 
@@ -452,6 +453,18 @@ static void charging_step()
 		memset((void *)fb, 0, sizeof(fb));
 }
 
+static void key2_pressed(void)
+{
+	if (!ble_cancel_pairing())
+		player_next_program();
+}
+
+static void key1_held(void)
+{
+	if (!ble_forget_bonds())
+		change_brightness();
+}
+
 int main()
 {
 	ram_paint();
@@ -473,8 +486,8 @@ int main()
 
 	btn_init();
 	btn_onOnePress(KEY1, change_mode);
-	btn_onOnePress(KEY2, player_next_program);
-	btn_onLongPress(KEY1, change_brightness);
+	btn_onOnePress(KEY2, key2_pressed);
+	btn_onLongPress(KEY1, key1_held);
 	btn_onLongPress(KEY2, ble_pairing_button);
 
 	//play_splash(&splash, 0, 0);

@@ -35,11 +35,11 @@ cp .env.template .env
 
 The badge only accepts frames over an encrypted link from a device that has paired with it.
 
-To pair a new device, hold KEY2 until the display shows `PAIR`, then release it. For the next minute the badge shows a six-digit code when the device connects; type it into the pairing dialog of the phone or computer. The pairing is stored on both sides, so later connections need neither the button nor a code.
+To pair a new device, hold KEY2 until the display shows `PAIR`, then release it. `PAIR` stays on the display for as long as new devices can pair, which is one minute; press KEY2 again to end it earlier. When the device connects, the badge shows a six-digit code: type it into the pairing dialog of the phone or computer. The display then shows `PAIRED`. The pairing is stored on both sides, so later connections need neither the button nor a code.
 
-Outside that minute new devices cannot pair. A device that connects without pairing is disconnected after 30 seconds. The stock Badge Magic app does not pair and no longer works with this firmware.
+While `PAIR` is shown, devices that are paired already are disconnected, so they do not keep the new one out. Outside that time new devices cannot pair. A device that connects without pairing is disconnected after 30 seconds. The stock Badge Magic app does not pair and no longer works with this firmware.
 
-To forget all paired devices, hold KEY2 until the display shows `PAIR`, release it, and hold it again until the display shows `UNPAIR`. Also remove the badge from the Bluetooth settings of the phone or computer before pairing again.
+To forget all paired devices, hold KEY2 until the display shows `PAIR`, release it, and then hold KEY1 until the display shows `UNPAIR`. Also remove the badge from the Bluetooth settings of the phone or computer before pairing again.
 
 ## Installation
 
