@@ -94,8 +94,7 @@ void leds_releaseall()
 
 // The pin of the column pair is high; every other pin with its bit set in
 // val is low, which lights the LED between the two.
-__HIGH_CODE
-static void led_write2dcol_raw(int dcol, uint32_t val)
+static inline void led_write2dcol_raw(int dcol, uint32_t val)
 {
 	pins_t low = { 0, 0 };
 	int lit = 0;
@@ -112,8 +111,7 @@ static void led_write2dcol_raw(int dcol, uint32_t val)
 	drive(led_pins[dcol], low, lit >= STRONG_DRIVE_LEDS);
 }
 
-__HIGH_CODE
-static uint32_t combine_cols(uint16_t col1_val, uint16_t col2_val)
+static inline uint32_t combine_cols(uint16_t col1_val, uint16_t col2_val)
 {
 	uint32_t dval = 0;
 	dval |= ((col1_val & 0x01) << (LED_ROWS*2));

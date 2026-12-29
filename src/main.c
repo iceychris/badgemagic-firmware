@@ -63,7 +63,6 @@ volatile uint16_t fb[LED_COLS] = {0};
 
 volatile int mode, is_play_sequentially = 1, brightness = 1;
 
-__HIGH_CODE
 static void change_brightness()
 {
 	NEXT_STATE(brightness, 0, BRIGHTNESS_LEVELS);
@@ -82,7 +81,6 @@ int charging_screen_shown()
 	return mode == BOOT;
 }
 
-__HIGH_CODE
 static void change_mode()
 {
 	if (mode == BOOT) {
@@ -94,7 +92,6 @@ static void change_mode()
 
 static void charging_step();
 
-__HIGH_CODE
 static void bm_transition()
 {
 	if (is_play_sequentially) {

@@ -113,6 +113,7 @@ static void replace_firmware(const uint32_t *staged, uint32_t size)
 	while (1);
 }
 
+__attribute__((noinline))
 uint8_t update_receive(const uint8_t *packet)
 {
 	uint8_t op = packet[0];

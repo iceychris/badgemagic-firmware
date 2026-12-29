@@ -12,9 +12,8 @@
 
 #define USB_DESCTYPE_CS_INTERFACE 0x24
 
-static __attribute__((aligned(4))) uint8_t noti_ep_buf[64 + 64]; 
-static uint8_t *const noti_ep_out = noti_ep_buf;
-static uint8_t *const noti_ep_in = noti_ep_buf + 64;
+// EP2 is IN-only (RB_UEP2_TX_EN without RX_EN), so hardware only uses 64 B
+static __attribute__((aligned(4))) uint8_t noti_ep_buf[64];
 
 static __attribute__((aligned(4))) uint8_t data_ep_buf[64 + 64]; 
 static uint8_t *const data_ep_out = data_ep_buf;

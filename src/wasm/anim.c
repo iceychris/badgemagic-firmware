@@ -293,15 +293,16 @@ void anim_unload(void)
 
 anim_status_t anim_load(const uint8_t *wasm, uint32_t len)
 {
-	static uint16_t blank[ANIM_COLS];
+	uint16_t blank[ANIM_COLS];
 	volatile anim_status_t status = ANIM_REJECTED;
 
 	anim_unload();
 	// A start function may already call the host API
+	memset(blank, 0, sizeof(blank));
 	front = back = blank;
 	if (!OOM_SETJMP())
 		status = status_of(load(wasm, len));
-	memset(blank, 0, sizeof(blank));
+	front = back = NULL;
 	if (status != ANIM_OK)
 		anim_unload();
 	return status;

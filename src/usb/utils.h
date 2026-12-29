@@ -10,9 +10,9 @@ enum USB_RESPONSE_TYPE {
 	USB_STALL,
 };
 
-// HID and the two CDC interfaces
+// HID and the two CDC interfaces; EP0..EP3
 #define USB_INTERFACES  (3)
-#define USB_ENDPOINTS   (8)
+#define USB_ENDPOINTS   (4)
 
 void cfg_desc_append(const void *desc);
 int ep_cb_register(int ep_num, void (*cb)());

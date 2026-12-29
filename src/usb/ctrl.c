@@ -11,8 +11,8 @@ void handle_devreq(USB_SETUP_REQ *request);
 
 static uint8_t address;
 
-/* EP0 + EP4(IN + OUT) */
-__attribute__((aligned(4))) uint8_t ep0buf[64 + 64 + 64];
+/* EP0 only (EP4 is disabled in R8_UEP4_1_MOD) */
+__attribute__((aligned(4))) uint8_t ep0buf[64];
 
 void usb_set_address(uint8_t ad)
 {
@@ -124,7 +124,6 @@ static void handle_powerChange()
 }
 
 __INTERRUPT
-__HIGH_CODE
 void USB_IRQHandler(void) {
 	uint8_t intflag = R8_USB_INT_FG;
 	clear_handshake_sent_flag();

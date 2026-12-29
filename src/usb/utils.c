@@ -8,7 +8,7 @@ int res_sent;
 
 static uint8_t *current_IN_buf;
 
-static volatile uint8_t *len_regs[] = {
+static volatile uint8_t *const len_regs[] = {
 	&R8_UEP0_T_LEN,
 	&R8_UEP1_T_LEN,
 	&R8_UEP2_T_LEN,
@@ -18,7 +18,7 @@ static volatile uint8_t *len_regs[] = {
 	&R8_UEP6_T_LEN,
 	&R8_UEP7_T_LEN
 };
-static volatile uint8_t *ctrl_regs[] = {
+static volatile uint8_t *const ctrl_regs[] = {
 	&R8_UEP0_CTRL,
 	&R8_UEP1_CTRL,
 	&R8_UEP2_CTRL,
@@ -35,9 +35,11 @@ static void __handshake(uint8_t ep_num, int dir, int type, int tog, uint8_t len)
 	if (ep_num > 7)
 		return;
 
-	char *type_mean[] = { "ACK", "NO_RESP", "NAK", "STALL"};
+#ifdef DEBUG
+	static const char *const type_mean[] = { "ACK", "NO_RESP", "NAK", "STALL"};
 	PRINT("Loaded %d byte, DATA%d with an %s to EP%dIN.\n",
 			len, tog != 0, type_mean[type], ep_num);
+#endif
 
 	uint8_t ctrl = type << (dir ? 0 : 2);
 	ctrl |= (tog) ? RB_UEP_T_TOG : RB_UEP_R_TOG;

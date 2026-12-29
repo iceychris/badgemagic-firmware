@@ -30,10 +30,9 @@ void btn_onLongPress(int key, void (*handler)(void))
 	longPressHandler[key] = handler;
 }
 
-__HIGH_CODE
 static int debounce(int key, int is_press)
 {
-	static int y[KEY_INDEX], flag[KEY_INDEX];
+	static uint8_t y[KEY_INDEX], flag[KEY_INDEX];
 	if (key >= KEY_INDEX) return 0;
 	
 	// RC filter
@@ -49,14 +48,14 @@ static int debounce(int key, int is_press)
 	return flag[key];
 }
 
-__HIGH_CODE
 static void check(int k)
 {
-	static int hold[KEY_INDEX], is_longpress[KEY_INDEX];
+	static uint8_t hold[KEY_INDEX], is_longpress[KEY_INDEX];
 	if (k >= KEY_INDEX) return; // TODO: assert instead
 
 	if (debounce(k, isPressed(k))) {
-		hold[k]++;
+		if (hold[k] < LONGPRESS_THRES)
+			hold[k]++;
 		if (hold[k] >= LONGPRESS_THRES && is_longpress[k] == 0) {
 			is_longpress[k] = 1;
 			if (longPressHandler[k]) longPressHandler[k]();
@@ -70,7 +69,6 @@ static void check(int k)
 	}
 }
 
-__HIGH_CODE
 static void check_keys()
 {
 	for (int k=0; k<KEY_INDEX; k++) {
@@ -79,7 +77,6 @@ static void check_keys()
 }
 
 __INTERRUPT
-__HIGH_CODE
 void TMR3_IRQHandler(void)
 {
 	if (TMR3_GetITFlag(TMR0_3_IT_CYC_END)) {		
