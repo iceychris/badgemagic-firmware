@@ -21,6 +21,19 @@ static int store_write(uint32_t offset, const void *data, uint32_t len)
 {
 	return EEPROM_WRITE(STORE_ADDR + offset, (void *)data, len) != 0;
 }
+
+// The data flash is read through the flash routine like everywhere else in
+// this firmware: what a plain memory read at its address returned did not
+// match what had been written. out must be aligned to 4 bytes.
+static void store_read(uint32_t offset, void *out, uint32_t len)
+{
+	EEPROM_READ(STORE_ADDR + offset, out, len);
+}
+#else
+static void store_read(uint32_t offset, void *out, uint32_t len)
+{
+	memcpy(out, STORE + offset, len);
+}
 #endif
 
 #define PAGE     (256)
@@ -47,9 +60,23 @@ static struct {
 	uint8_t failed;
 } upload;
 
+// A copy of the store in RAM, which the player runs the program from
+static struct {
+	header_t header;
+	uint32_t code[PROGRAM_MAX_BYTES / sizeof(uint32_t)];
+	uint8_t valid;
+} copy;
+
 static const header_t *header(void)
 {
-	return (const header_t *)STORE;
+	if (!copy.valid) {
+		store_read(0, &copy.header, sizeof(copy.header));
+		if (copy.header.magic == MAGIC && copy.header.len
+		    && copy.header.len <= PROGRAM_MAX_BYTES)
+			store_read(CODE, copy.code, (copy.header.len + 3) & ~3u);
+		copy.valid = 1;
+	}
+	return &copy.header;
 }
 
 static uint32_t word(const uint8_t *bytes)
@@ -79,7 +106,7 @@ const uint8_t *program_stored(uint32_t *len)
 		return NULL;
 	if (len)
 		*len = h->len;
-	return STORE + CODE;
+	return (const uint8_t *)copy.code;
 }
 
 int program_proven(void)
@@ -92,15 +119,18 @@ void program_set_proven(void)
 	uint32_t proven = 0;
 
 	store_write(offsetof(header_t, proven), &proven, sizeof(proven));
+	copy.valid = 0;
 }
 
 static void finish(void)
 {
 	header_t h = { MAGIC, upload.size, upload.crc };
 
-	upload.failed |= crc32(STORE + CODE, upload.size) != upload.crc;
+	store_read(CODE, copy.code, (upload.size + 3) & ~3u);
+	upload.failed |= crc32((const uint8_t *)copy.code, upload.size) != upload.crc;
 	if (!upload.failed)
 		upload.failed = store_write(0, &h, offsetof(header_t, proven));
+	copy.valid = 0;
 	upload.size = 0;
 	player_program_changed();
 }
@@ -117,9 +147,13 @@ uint8_t program_receive(const uint8_t *packet)
 		    || upload.received >= upload.size)
 			return SUCCESS;
 		uint32_t offset = CODE + upload.received;
+		// The flash routine wants its buffer aligned to 4 bytes, which the
+		// chunk inside the packet is not
+		uint32_t chunk[CHUNK / sizeof(uint32_t)];
+		memcpy(chunk, packet + 1, CHUNK);
 		if (offset % PAGE == 0)
 			upload.failed |= store_erase(offset);
-		upload.failed |= store_write(offset, packet + 1, CHUNK);
+		upload.failed |= store_write(offset, chunk, CHUNK);
 		upload.received += CHUNK;
 		if (upload.received >= upload.size)
 			finish();
@@ -134,6 +168,7 @@ uint8_t program_receive(const uint8_t *packet)
 	// Without its header the old program is gone, whatever comes next
 	memset(&upload, 0, sizeof(upload));
 	upload.failed = store_erase(0);
+	copy.valid = 0;
 	player_program_changed();
 	if (op == BEGIN) {
 		upload.size = size;
