@@ -18,7 +18,7 @@ GLUE = $(addprefix $(ROOT)/src/wasm/, anim.c programs.c)
 ARENA = $(ROOT)/src/wasm/arena.c
 SANITIZE = -g -O1 -fsanitize=address,undefined
 
-HOST_WASM3 = $(patsubst $(WASM3_DIR)/%.c, $(BUILD)/host/%.o, $(WASM3_SOURCES))
+HOST_WASM3 = $(patsubst $(WASM3_DIR)/%.c, $(BUILD)/host/%.o, $(WASM3_SOURCES)) $(BUILD)/host/m3_core_wrap.o
 
 .PHONY: host rv32 clean
 host: $(BUILD)/anim_test $(BUILD)/oom_test $(BUILD)/fuzz_test
@@ -27,6 +27,10 @@ host: $(BUILD)/anim_test $(BUILD)/oom_test $(BUILD)/fuzz_test
 	$(BUILD)/fuzz_test
 
 $(BUILD)/host/%.o: $(WASM3_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) -c $(SANITIZE) -w $(INCLUDES) $(WASM3_DEFS) $(WASM3_ALLOC) $< -o $@
+
+$(BUILD)/host/m3_core_wrap.o: $(ROOT)/src/wasm/m3_core_wrap.c
 	@mkdir -p $(dir $@)
 	$(CC) -c $(SANITIZE) -w $(INCLUDES) $(WASM3_DEFS) $(WASM3_ALLOC) $< -o $@
 
@@ -43,12 +47,16 @@ $(BUILD)/fuzz_test: $(HOST_WASM3) $(GLUE) heap_arena.c fuzz_test.c
 
 RV32_FLAGS = -march=rv32imac_zicsr -mabi=ilp32 -msmall-data-limit=8 -Os \
 	-ffunction-sections -fdata-sections
-RV32_WASM3 = $(patsubst $(WASM3_DIR)/%.c, $(BUILD)/rv32/%.o, $(WASM3_SOURCES))
+RV32_WASM3 = $(patsubst $(WASM3_DIR)/%.c, $(BUILD)/rv32/%.o, $(WASM3_SOURCES)) $(BUILD)/rv32/m3_core_wrap.o
 # What the firmware has: its stack reserve, and nothing from the C library's heap
 HEAP_BYTES ?= 1024
 STACK_BYTES ?= 3072
 
 $(BUILD)/rv32/%.o: $(WASM3_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(PREFIX)gcc -c $(RV32_FLAGS) -w $(INCLUDES) $(WASM3_DEFS) $(WASM3_ALLOC) $< -o $@
+
+$(BUILD)/rv32/m3_core_wrap.o: $(ROOT)/src/wasm/m3_core_wrap.c
 	@mkdir -p $(dir $@)
 	$(PREFIX)gcc -c $(RV32_FLAGS) -w $(INCLUDES) $(WASM3_DEFS) $(WASM3_ALLOC) $< -o $@
 

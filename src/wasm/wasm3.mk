@@ -3,7 +3,7 @@
 WASM3_DIR ?= lib/wasm3/source
 
 WASM3_SOURCES = $(addprefix $(WASM3_DIR)/, \
-	m3_bind.c m3_code.c m3_compile.c m3_core.c m3_env.c m3_exec.c \
+	m3_bind.c m3_code.c m3_compile.c m3_env.c m3_exec.c \
 	m3_function.c m3_info.c m3_module.c m3_parse.c m3_validate.c)
 
 # Integer-only core WebAssembly: every proposal and all floating point is off.
@@ -24,6 +24,7 @@ WASM3_DEFS = \
 -Dd_m3HasTypedRefs=0 \
 -Dd_m3HasStackSwitching=0 \
 -Dd_m3HasSnapshots=0 \
+-Dd_m3FoldSetLocal=0 \
 -Dd_m3VerboseErrorMessages=0 \
 -Dd_m3CodePageAlignSize=512 \
 -Dd_m3MaxFunctionStackHeight=64 \

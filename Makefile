@@ -15,7 +15,7 @@ DEBUG = 1
 LED_T_PB6 ?= 1
 # KEY1_ACTIVE_LOW = 1
 # optimization for size
-OPT = -Os
+OPT = -Os -flto=auto -flto-partition=one -msave-restore -fno-jump-tables
 # Uncomment below, or build with WASM_DEMO=1, to cycle through all built-in
 # WebAssembly programs and show their status, frame time and free RAM
 # WASM_DEMO = 1
@@ -76,6 +76,8 @@ src/ble/peripheral.c \
 src/data.c \
 src/update.c \
 src/heap.c \
+src/dbg_printf.c \
+src/libgcc_small.c \
 src/usb/utils.c \
 src/usb/setup.c \
 src/usb/ctrl.c \
@@ -90,6 +92,7 @@ src/font.c \
 src/player.c \
 src/wasm/anim.c \
 src/wasm/arena.c \
+src/wasm/m3_core_wrap.c \
 src/wasm/programs.c \
 $(WASM3_SOURCES)
 
@@ -178,6 +181,19 @@ CFLAGS += -DVERSION='"$(VERSION)"' -DVERSION_ABBR='"$(VERSION_ABBR)"'
 
 # The firmware's DEBUG would also switch on wasm3's own diagnostics
 $(BUILD_DIR)/$(WASM3_DIR)/%.o: CFLAGS += -UDEBUG -w $(WASM3_ALLOC)
+$(BUILD_DIR)/src/wasm/m3_core_wrap.o: CFLAGS += -UDEBUG -w $(WASM3_ALLOC)
+
+# Files with __HIGH_CODE functions that run from RAM during flash erase or clock
+# changes must never call flash-resident __riscv_save/__riscv_restore stubs and
+# must not be inlined into flash callers by LTO.
+HIGHCODE_SOURCES = \
+CH5xx_ble_firmware_library/StdPeriphDriver/CH58x_pwr.c \
+CH5xx_ble_firmware_library/StdPeriphDriver/CH58x_sys.c \
+src/leddrv.c \
+src/main.c \
+src/update.c
+
+$(addprefix $(BUILD_DIR)/, $(HIGHCODE_SOURCES:.c=.o)): CFLAGS += -fno-lto -mno-save-restore
 
 # Generate dependency information
 CFLAGS += -MMD -MP
@@ -195,7 +211,7 @@ LIBS = -lc -lm -lnosys \
 	./CH5xx_ble_firmware_library/BLE/LIBCH58xBLE.a \
 
 LIBDIR = 
-LDFLAGS = $(MCU) -mno-save-restore -fmessage-length=0 -fsigned-char -ffunction-sections -fdata-sections -Wunused -Wuninitialized -T $(LDSCRIPT) -nostartfiles -Xlinker --gc-sections -Wl,-Map=$(BUILD_DIR)/$(TARGET).map --specs=nano.specs $(LIBS)
+LDFLAGS = $(MCU) $(OPT) -fmessage-length=0 -fsigned-char -ffunction-sections -fdata-sections -Wunused -Wuninitialized -T $(LDSCRIPT) -nostartfiles -Xlinker --gc-sections -Wl,-Map=$(BUILD_DIR)/$(TARGET).map --specs=nano.specs $(LIBS)
 
 # default action: build all
 all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET).bin
@@ -212,7 +228,7 @@ OBJECTS += $(addprefix $(BUILD_DIR)/, $(ASM_SOURCES:.S=.o))
 
 $(BUILD_DIR)/%.o: %.c Makefile
 	@mkdir -pv $(dir $@)
-	$(CC) -c $(CFLAGS) -Wa,-a,-ad,-alms=$(@:.o=.lst) $< -o $@
+	$(CC) -c $(CFLAGS) $< -o $@
 
 $(BUILD_DIR)/%.o: %.S Makefile
 	@mkdir -pv $(dir $@)

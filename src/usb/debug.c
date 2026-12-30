@@ -1,15 +1,16 @@
+#ifdef DEBUG
 #include "CH58x_common.h"
 
 void print_setuppk(USB_SETUP_REQ *request)
 {
 	PRINT("Setup request:\n");
 
-	char *dir[] = {"OUT", "IN"};
-	char *type[] = {"Standard", "Class", "Vendor", "Reserved Type"};
-	char *recipient[] = {
+	static const char *const dir[] = {"OUT", "IN"};
+	static const char *const type[] = {"Standard", "Class", "Vendor", "Reserved Type"};
+	static const char *const recipient[] = {
 		"Device", "Interface", "Endpoint", "Other","Reserved Recipient"
 	};
-	char *bRequest[] = {
+	static const char *const bRequest[] = {
 		"GET_STATUS",
 		"CLEAR_FEATURE",
 		"Reserved",
@@ -49,7 +50,7 @@ void print_setuppk(USB_SETUP_REQ *request)
 
 void print_status_reg()
 {
-	char *token_type[] = {
+	static const char *const token_type[] = {
 		"OUT", "SOF","IN", "SETUP",
 	};
 	uint8_t reg = R8_USB_INT_ST;
@@ -71,7 +72,6 @@ void print_intflag_reg()
 	uint8_t overflow = reg & RB_UIF_FIFO_OV;
 	uint8_t suspend = reg & RB_UIF_SUSPEND;
 	uint8_t xfer_complete = reg & RB_UIF_TRANSFER;
-	uint8_t bus_reset = reg & RB_UIF_BUS_RST;
 	PRINT("usb: Interrupt reg: 0x%02x (%s|%s|%s|%s|%s|%s)\n", reg, 
 				is_nak ? "NAK received" : "0",
 				tog_ok ? "Toggle ok" : "0",
@@ -80,3 +80,4 @@ void print_intflag_reg()
 				suspend ? "Suspend" : "0",
 				xfer_complete ? "Xfer completed" : "0");
 }
+#endif

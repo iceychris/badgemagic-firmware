@@ -18,10 +18,12 @@
 #define BLE_TX_POWER                        LL_TX_POWEER_6_DBM
 #endif
 #ifndef BLE_MEMHEAP_SIZE
-#define BLE_MEMHEAP_SIZE                    (1024*6)
+// Peripheral-only (1 connection): disassembly puts init + active link + peak
+// pairing/SNV transient around 3.8 KB; 4.5 KB leaves ~750 B of headroom.
+#define BLE_MEMHEAP_SIZE                    (1024*4 + 512)
 #endif
 #ifndef CENTRAL_MAX_CONNECTION
-#define CENTRAL_MAX_CONNECTION              3
+#define CENTRAL_MAX_CONNECTION              0
 #endif
 #ifndef PERIPHERAL_MAX_CONNECTION
 #define PERIPHERAL_MAX_CONNECTION           1

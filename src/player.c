@@ -69,8 +69,8 @@ static void show_text(const char *s)
 	uint16_t frame[LED_COLS] = {0};
 
 	for (int col = 0; *s && col + 6 <= LED_COLS; s++, col += 6)
-		for (int i = 0; i < 6; i++)
-			frame[col + i] = font5x7[*s - ' '][i] << 2;
+		for (int i = 0; i < 5; i++)
+			frame[col + 1 + i] = font5x7[*s - ' '][i] << 2;
 	show(frame);
 }
 

@@ -373,10 +373,10 @@ static void gap_init()
 
 	// Asking for security on connect makes the central pair before it sends
 	// frames, which as write commands would otherwise be dropped silently
-	static uint8  pairMode = GAPBOND_PAIRING_MODE_INITIATE;
-	static uint8  mitm = TRUE;
-	static uint8  bonding = TRUE;
-	static uint8  ioCap = GAPBOND_IO_CAP_DISPLAY_ONLY;
+	uint8 pairMode = GAPBOND_PAIRING_MODE_INITIATE;
+	uint8 mitm = TRUE;
+	uint8 bonding = TRUE;
+	uint8 ioCap = GAPBOND_IO_CAP_DISPLAY_ONLY;
 	GAPBondMgr_SetParameter(GAPBOND_PERI_PAIRING_MODE, sizeof(uint8), &pairMode);
 	GAPBondMgr_SetParameter(GAPBOND_PERI_MITM_PROTECTION, sizeof(uint8), &mitm);
 	GAPBondMgr_SetParameter(GAPBOND_PERI_IO_CAPABILITIES, sizeof(uint8), &ioCap);

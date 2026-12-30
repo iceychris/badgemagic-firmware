@@ -309,8 +309,6 @@ or 0000fee1-0000-1000-8000-00805f9b34fb
 
 The badge runs an animation as a small WebAssembly module, up to 20 times a second, without a Bluetooth connection. A program whose frame takes longer than 25 ms runs slower: the badge pauses after each frame for as long as the frame took, so Bluetooth keeps working. The interpreter is [wasm3](https://github.com/wasm3/wasm3), a git submodule in `lib/wasm3`: run `git submodule update --init` after cloning. For now the programs are compiled into the firmware image (`src/wasm/programs/`); KEY2 switches to the next one. While frames are streamed over Bluetooth the stream has the display, and the program continues two seconds after the last streamed frame.
 
-With wasm3 the default `DEBUG=1` image is larger than the 224 KiB that [updating over Bluetooth](#updating-over-bluetooth) accepts. Build with `make DEBUG=0` to install it that way.
-
 ### What a program looks like
 
 A module exports `frame` and may import three functions from the module `badge`:
