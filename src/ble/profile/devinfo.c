@@ -1,6 +1,8 @@
 #include "../common.h"
 #include "utils.h"
 
+#include "../../program.h"
+
 // TODO: Automatic assign these on build
 static const uint8_t    systemId_val[] = {0, 0, 0, 0, 0, 0, 0, 0};
 static const uint16_t   systemId_UUID = SYSTEM_ID_UUID;
@@ -69,6 +71,15 @@ static bStatus_t read_handler(uint16_t connHandle, gattAttribute_t *pAttr,
 	if (uuid < SYSTEM_ID_UUID || uuid > MANUFACTURER_NAME_UUID ) {
 		*pLen = 0;
 		return ATT_ERR_ATTR_NOT_FOUND;
+	}
+
+	// Not a revision: what became of the uploaded program, see program.h
+	if (uuid == SOFTWARE_REV_UUID) {
+		if (offset || maxLen < PROGRAM_REPORT_LEN)
+			return ATT_ERR_INVALID_OFFSET;
+		program_report(p_value);
+		*pLen = PROGRAM_REPORT_LEN;
+		return SUCCESS;
 	}
 
 	uint16_t i = uuid - SYSTEM_ID_UUID;

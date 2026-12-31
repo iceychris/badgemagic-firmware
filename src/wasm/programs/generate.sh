@@ -25,7 +25,7 @@ trap 'rm -rf "$TMP"' EXIT
 	echo '};'
 	echo
 	echo 'const program_t programs[] = {'
-	for name in ripple life rain hostile_loop hostile_trap hostile_recursion hostile_memory hostile_malformed; do
+	for name in ripple life rain rooftops hostile_loop hostile_trap hostile_recursion hostile_memory hostile_malformed; do
 		echo "	{ \"$name\", $name, sizeof($name) },"
 	done
 	echo '};'

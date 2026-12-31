@@ -42,6 +42,7 @@ typedef struct
 #define CLEAR_NOTICE_EVT    (1 << 2)
 #define PAIRING_BUTTON_EVT  (1 << 3)
 #define CLOSE_PAIRING_EVT   (1 << 4)
+#define CANCEL_PAIRING_EVT  (1 << 5)
 
 extern volatile uint16_t fb[LED_COLS];
 
@@ -103,12 +104,23 @@ static int is_connected()
 
 // Set while the display shows a pairing notice instead of a frame
 static uint8 notice_shown = FALSE;
+static uint32_t notice_sum;
+
+static uint32_t fb_sum()
+{
+	uint32_t sum = 0;
+	for(int i = 0; i < LED_COLS; i++) {
+		sum = sum * 31 + fb[i];
+	}
+	return sum;
+}
 
 static void show_notice(char *text)
 {
 	leave_charging_screen();
 	memset((void *)fb, 0, sizeof(fb));
 	fb_puts(text, 6, 4, 2);
+	notice_sum = fb_sum();
 	player_hold(TRUE);
 	notice_shown = TRUE;
 }
@@ -117,14 +129,40 @@ static void clear_notice()
 {
 	player_hold(FALSE);
 	if(notice_shown) {
-		memset((void *)fb, 0, sizeof(fb));
+		// A streamed frame may have replaced the notice already
+		if(fb_sum() == notice_sum) {
+			memset((void *)fb, 0, sizeof(fb));
+		}
 		notice_shown = FALSE;
 	}
 }
 
 // The passcode is readable by anyone near the badge, so new devices only
-// pair for a while after its owner pressed the button
-static uint8 pairing_open = FALSE;
+// pair for a while after its owner pressed the button. The display shows PAIR
+// for as long as this is set, or the passcode.
+static volatile uint8 pairing_open = FALSE;
+// Set once the current link was given a passcode
+static uint8 passcode_given = FALSE;
+
+static int is_authenticated()
+{
+	return is_connected() && linkDB_State(conn_list.connHandle, LINK_AUTHENTICATED);
+}
+
+static void close_pairing()
+{
+	pairing_open = FALSE;
+	tmos_stop_task(taskid, CLOSE_PAIRING_EVT);
+}
+
+static void show_pairing_state()
+{
+	if(pairing_open) {
+		show_notice("PAIR");
+	} else {
+		clear_notice();
+	}
+}
 
 static void pairing_onPasscode(uint8_t *deviceAddr, uint16_t connHandle,
 				uint8_t uiInputs, uint8_t uiOutputs)
@@ -145,6 +183,7 @@ static void pairing_onPasscode(uint8_t *deviceAddr, uint16_t connHandle,
 		digits[i] = '0' + rest % 10;
 	}
 	show_notice(digits);
+	passcode_given = TRUE;
 
 	GAPBondMgr_PasscodeRsp(connHandle, SUCCESS, passcode);
 }
@@ -159,9 +198,20 @@ static void pairing_onState(uint16_t connHandle, uint8_t state, uint8_t status)
 		return;
 	}
 	if(state == GAPBOND_PAIRING_STATE_COMPLETE) {
-		pairing_open = FALSE;
+		close_pairing();
+		show_notice("PAIRED");
+		tmos_start_task(taskid, CLEAR_NOTICE_EVT, NOTICE_TIME);
+		return;
 	}
-	clear_notice();
+	if(pairing_open && !passcode_given) {
+		// A device that is paired already would keep new ones out
+		GAPRole_TerminateLink(connHandle);
+		return;
+	}
+	// Otherwise PAIRED is on the display and goes away by itself
+	if(!notice_shown) {
+		clear_notice();
+	}
 }
 
 static void processTMOSMsg(tmos_event_hdr_t *pMsg)
@@ -192,6 +242,7 @@ static void link_onEstablished(gapRoleEvent_t *pe)
 					taskid);
 		return;
 	}
+	passcode_given = FALSE;
 	conn_list.connHandle = e->connectionHandle;
 	conn_list.connInterval = e->connInterval;
 	conn_list.connSlaveLatency = e->connLatency;
@@ -212,7 +263,7 @@ static void link_onTerminated(gapRoleEvent_t *pe)
 
 	if(event->connectionHandle == conn_list.connHandle) {
 		tmos_stop_task(taskid, PAIRING_TIMEOUT_EVT);
-		clear_notice();
+		show_pairing_state();
 		conn_list.connHandle = GAP_CONNHANDLE_INIT;
 		conn_list.connInterval = 0;
 		conn_list.connSlaveLatency = 0;
@@ -299,6 +350,7 @@ static uint16 peripheral_task(uint8 task_id, uint16 events)
 	}
 
 	if(events & FORGET_BONDS_EVT) {
+		close_pairing();
 		if(is_connected()) {
 			// The stack only erases bonds while no link uses them
 			GAPRole_TerminateLink(conn_list.connHandle);
@@ -313,18 +365,35 @@ static uint16 peripheral_task(uint8 task_id, uint16 events)
 
 	if(events & PAIRING_BUTTON_EVT) {
 		if(pairing_open) {
-			tmos_set_event(taskid, FORGET_BONDS_EVT);
+			tmos_set_event(taskid, CANCEL_PAIRING_EVT);
 		} else {
 			pairing_open = TRUE;
+			tmos_stop_task(taskid, CLEAR_NOTICE_EVT);
 			show_notice("PAIR");
+			if(is_connected()) {
+				// The badge has room for one link and is only visible without one
+				GAPRole_TerminateLink(conn_list.connHandle);
+			}
 			tmos_start_task(taskid, CLOSE_PAIRING_EVT, PAIRING_WINDOW);
-			tmos_start_task(taskid, CLEAR_NOTICE_EVT, NOTICE_TIME);
 		}
 		return (events ^ PAIRING_BUTTON_EVT);
 	}
 
+	if(events & CANCEL_PAIRING_EVT) {
+		close_pairing();
+		if(is_connected() && !is_authenticated()) {
+			GAPRole_TerminateLink(conn_list.connHandle);
+		}
+		clear_notice();
+		return (events ^ CANCEL_PAIRING_EVT);
+	}
+
 	if(events & CLOSE_PAIRING_EVT) {
 		pairing_open = FALSE;
+		// A passcode stays until it was entered or its link ends
+		if(!is_connected() || is_authenticated()) {
+			clear_notice();
+		}
 		return (events ^ CLOSE_PAIRING_EVT);
 	}
 
@@ -339,6 +408,33 @@ static uint16 peripheral_task(uint8 task_id, uint16 events)
 void ble_pairing_button(void)
 {
 	tmos_set_event(taskid, PAIRING_BUTTON_EVT);
+}
+
+int ble_cancel_pairing(void)
+{
+	if(!pairing_open) {
+		return FALSE;
+	}
+	tmos_set_event(taskid, CANCEL_PAIRING_EVT);
+	return TRUE;
+}
+
+int ble_forget_bonds(void)
+{
+	if(!pairing_open) {
+		return FALSE;
+	}
+	tmos_set_event(taskid, FORGET_BONDS_EVT);
+	return TRUE;
+}
+
+void ble_bootloader_notice(int on)
+{
+	if(on) {
+		show_notice("BOOT");
+	} else {
+		show_pairing_state();
+	}
 }
 
 void ble_enable_advertise()

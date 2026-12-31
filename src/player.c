@@ -8,6 +8,7 @@
 #include "leddrv.h"
 #include "player.h"
 #include "power.h"
+#include "program.h"
 #include "wasm/anim.h"
 #include "wasm/programs.h"
 
@@ -37,6 +38,11 @@
 #define FIRST               (0)
 #endif
 
+// The program received over Bluetooth, which follows the built-in ones
+#define UPLOADED            (0xfe)
+// Frames it has to draw before it may start by itself, 30 s at full speed
+#define PROVEN_FRAMES       (600)
+
 // More than fits the display, which shows the first 7 characters
 #define TEXT_LEN            (15)
 
@@ -52,6 +58,10 @@ static uint32_t started, stream_seen;
 static anim_status_t status;
 // The slowest frame of the current program, in cycles of the 32768 Hz clock
 static uint32_t slowest_frame;
+// Kept in RAM for the button interrupt, which must not read the flash
+static volatile uint8_t has_upload;
+static uint8_t upload_stage = PROGRAM_WAITING;
+static uint16_t good_frames;
 
 static uint32_t ticks_to_ms(uint32_t ticks)
 {
@@ -110,20 +120,30 @@ static void show_status(void)
 static void stop(void)
 {
 	playing = 0;
+	if (current == UPLOADED)
+		upload_stage = PROGRAM_RUNNING + status;
 	show_status();
 }
 
 static void start(uint8_t index)
 {
-	const program_t *p = &programs[index];
+	const uint8_t *wasm;
+	uint32_t len;
 
 	current = index;
 	started = TMOS_GetSystemClock();
 	slowest_frame = 0;
+	good_frames = 0;
 	playing = 0;
 	if (index == CARD)
 		return;
-	status = anim_load(p->wasm, p->len);
+	if (index == UPLOADED) {
+		wasm = program_stored(&len);
+	} else {
+		wasm = programs[index].wasm;
+		len = programs[index].len;
+	}
+	status = wasm ? anim_load(wasm, len) : ANIM_REJECTED;
 	playing = status == ANIM_OK;
 	if (!playing)
 		stop();
@@ -139,10 +159,17 @@ static void draw_frame(uint32_t now)
 	if (took > slowest_frame)
 		slowest_frame = took;
 
-	if (status == ANIM_OK)
-		show(next);
-	else
+	if (status != ANIM_OK) {
 		stop();
+		return;
+	}
+	show(next);
+	if (current != UPLOADED)
+		return;
+	upload_stage = PROGRAM_RUNNING;
+	if (good_frames < PROVEN_FRAMES && ++good_frames == PROVEN_FRAMES
+	    && !program_proven())
+		program_set_proven();
 }
 
 #ifdef WASM_DEMO
@@ -249,7 +276,35 @@ static uint16_t player_task(tmosTaskID task_id, uint16_t events)
 
 void player_next_program(void)
 {
-	requested = (requested + 1) % ROUND;
+	uint8_t next = requested == UPLOADED ? 0 : requested + 1;
+
+	if (next >= ROUND)
+		next = has_upload ? UPLOADED : 0;
+	requested = next;
+}
+
+void player_program_changed(void)
+{
+	if (current == UPLOADED) {
+		// Its bytes are about to be erased
+		anim_unload();
+		playing = 0;
+		current = 0xff;
+	}
+	has_upload = program_stored(NULL) != NULL;
+	upload_stage = PROGRAM_WAITING;
+	if (has_upload) {
+		requested = UPLOADED;
+		// Runs it now, so that the sender learns what became of it
+		streaming = 0;
+	} else if (requested == UPLOADED) {
+		requested = FIRST;
+	}
+}
+
+uint8_t player_program_stage(void)
+{
+	return upload_stage;
 }
 
 void player_yield_to_stream(void)
@@ -267,7 +322,8 @@ void player_hold(int on)
 
 void player_init(void)
 {
-	requested = FIRST;
+	has_upload = program_stored(NULL) != NULL;
+	requested = has_upload && program_proven() ? UPLOADED : FIRST;
 	taskid = TMOS_ProcessEventRegister(player_task);
 	tmos_start_task(taskid, NEXT_FRAME, MS1_TO_SYSTEM_TIME(FRAME_T));
 }
